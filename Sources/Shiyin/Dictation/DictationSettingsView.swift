@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 設定 → 語音輸入（docs/dictation.md §8）
 struct DictationSettingsView: View {
@@ -10,6 +11,8 @@ struct DictationSettingsView: View {
     @AppStorage(DictationSettings.voiceEditKey) private var voiceEdit = true
     @AppStorage(DictationSettings.appToneKey) private var appTone = true
     @AppStorage(DictationSettings.historyKey) private var keepHistory = true
+    @AppStorage(DictationSettings.taiwanModelKey) private var taiwan = false
+    private let taiwanModel = TaiwanASRModel.shared
     @Environment(\.openWindow) private var openWindow
     @State private var recording = false
     @State private var monitor: Any?
@@ -61,6 +64,45 @@ struct DictationSettingsView: View {
                     Text(MeetingLanguage.ui(zh: "這組快捷鍵沒辦法註冊，可能已經被其他 App 使用，換一組試試。",
                                             en: "This shortcut couldn't be registered. Another app may be using it; try a different one."))
                         .font(.caption).foregroundStyle(SuikouPalette.ember)
+                }
+            }
+            .disabled(!enabled)
+
+            Section {
+                Toggle(isOn: Binding(get: { taiwan && taiwanModel.info != nil }, set: { taiwan = $0 })) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MeetingLanguage.ui(zh: "用台灣版辨識模型", en: "Use the Taiwan speech model"))
+                        Text(MeetingLanguage.ui(zh: "台灣華語、中英夾雜比較準（例如 Slack、TestFlight 這類詞）。放開快捷鍵後才整段辨識，標點照系統辨識的放。只用在語音輸入，會議轉錄照舊。",
+                                                en: "More accurate for Taiwanese Mandarin mixed with English. The whole clip is recognized after you release the shortcut, with punctuation taken from the system recognizer. Used for dictation only, not meetings."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .disabled(taiwanModel.info == nil)
+                HStack(spacing: 8) {
+                    switch taiwanModel.phase {
+                    case .importing:
+                        ProgressView().controlSize(.small)
+                        Text(MeetingLanguage.ui(zh: "核對、安裝模型中…", en: "Checking and installing the model…"))
+                            .font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                    default:
+                        if let info = taiwanModel.info {
+                            Text(MeetingLanguage.ui(zh: "已匯入「\(info.name)」，\(ByteCountFormatter.string(fromByteCount: info.bytes, countStyle: .file))",
+                                                    en: "Imported \"\(info.name)\", \(ByteCountFormatter.string(fromByteCount: info.bytes, countStyle: .file))"))
+                                .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            Button(MeetingLanguage.ui(zh: "換一份…", en: "Replace…")) { pickModel() }
+                            Button(MeetingLanguage.ui(zh: "移除", en: "Remove")) { taiwanModel.remove() }
+                        } else {
+                            Text(MeetingLanguage.ui(zh: "要先匯入模型檔（tw-asr 做好的資料夾或 zip）。", en: "Import the model first (a folder or zip made by tw-asr)."))
+                                .font(.callout).foregroundStyle(.secondary)
+                            Spacer()
+                            Button(MeetingLanguage.ui(zh: "匯入模型…", en: "Import Model…")) { pickModel() }
+                        }
+                    }
+                }
+                if case .failed(let message) = taiwanModel.phase {
+                    Text(message).font(.caption).foregroundStyle(SuikouPalette.ember).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .disabled(!enabled)
@@ -143,6 +185,18 @@ struct DictationSettingsView: View {
         .onReceive(trustTimer) { _ in trusted = TextInserter.isTrusted }
         .onAppear { refreshHotKeyStatus() }
         .onDisappear { stopRecording() }
+    }
+
+    /// 選模型的 zip 或資料夾
+    private func pickModel() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.zip, .folder]
+        panel.message = MeetingLanguage.ui(zh: "選台灣版模型的 zip 或資料夾", en: "Choose the Taiwan model's zip or folder")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        taiwanModel.importModel(from: url)
     }
 
     /// 錄新的快捷鍵：先放掉目前的（不然按下去會直接開始聽），按 Esc 取消

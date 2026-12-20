@@ -11,6 +11,7 @@ enum DictationSettings {
     static let voiceEditKey = "dictationVoiceEdit"
     static let appToneKey = "dictationAppTone"
     static let historyKey = "dictationHistory"
+    static let taiwanModelKey = "dictationTaiwanModel"
 
     private static var d: UserDefaults { .standard }
 
@@ -30,6 +31,8 @@ enum DictationSettings {
     static var appTone: Bool { d.object(forKey: appToneKey) as? Bool ?? true }
     /// 留語音輸入紀錄（§5，預設開）
     static var history: Bool { d.object(forKey: historyKey) as? Bool ?? true }
+    /// 用台灣版辨識模型（§4）；要先匯入模型才有作用，匯入成功時自動打開
+    static var taiwanModel: Bool { d.bool(forKey: taiwanModelKey) }
 
     /// 沒設過：能潤飾就開（§5）
     @MainActor static var polish: Bool {
@@ -87,9 +90,13 @@ final class DictationController {
     #if DEBUG
     /// 驗證用（dictatefile select=…、app=…）：當成選取的文字、前景 App
     var debugSelection: String?
+    /// 驗證用：最後一次兩個辨識器各自的結果與台灣版花的時間（dictatefile 寫進輸出）
+    var debugASR: [String: Any] = [:]
     var debugApp: AppTone.Target?
     #endif
     private let bridge = SampleBridge()
+    /// 這次用的台灣版模型資料夾（nil＝系統辨識）
+    private var taiwanDirectory: URL?
     private var settingsObserver: NSObjectProtocol?
 
     var text: String { Self.join(finals + [volatileText]) }
@@ -188,6 +195,10 @@ final class DictationController {
         let input = source ?? BeanMicrophoneSource.make(deviceUID: AppSettings.inputDeviceUID)
         let bridge = bridge
         bridge.reset()
+        // 台灣版辨識（§4）：先載入，放開時整段送進去；錄下這次的聲音
+        taiwanDirectory = TaiwanASRModel.activeDirectory
+        bridge.keepsRecording = taiwanDirectory != nil
+        if let dir = taiwanDirectory { Task.detached { _ = try? await TaiwanASR.shared.prepare(dir) } }
         bridge.onLevel = { value in Task { @MainActor in DictationController.shared.updateLevel(value) } }
         input.onSamples = { samples in bridge.push(samples) }
         do {
@@ -266,8 +277,31 @@ final class DictationController {
 
     private func deliver() async {
         guard phase == .finishing else { return }   // 收尾時辨識器失敗，已經提示過了
-        let raw = bridge.peakLevel < Self.speechLevel ? "" : text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let quiet = bridge.peakLevel < Self.speechLevel
+        let system = quiet ? "" : text.trimmingCharacters(in: .whitespacesAndNewlines)
         live = nil
+        var raw = system
+        // 台灣版辨識：整段錄音送進去，標點從系統辨識搬過來；失敗、太短太長、辨識出空的就照用系統辨識
+        if !quiet, let dir = taiwanDirectory {
+            let samples = bridge.takeRecording()
+            let began = Date()
+            do {
+                if let output = try await TaiwanASR.shared.transcribe(samples, directory: dir), !output.isEmpty {
+                    // 跟會議轉錄的 Qwen 一樣套語言的用字修正（「里」→「裡」這類），簡體介面再轉回簡體
+                    let taiwan = AppSettings.script(language.profile.fixScript(output), for: language)
+                    raw = system.isEmpty ? taiwan : PunctuationTransfer.apply(from: system, to: taiwan)
+                }
+            } catch {
+                log.error("taiwan asr failed: \(error.localizedDescription, privacy: .public)")
+            }
+            #if DEBUG
+            debugASR = ["system": system, "taiwan": raw, "taiwanMs": Int(Date().timeIntervalSince(began) * 1000)]
+            #endif
+        } else {
+            #if DEBUG
+            debugASR = ["system": system]
+            #endif
+        }
         guard !raw.isEmpty else {
             reset()
             resultSink?("")
@@ -420,7 +454,19 @@ final class DictationController {
          "hotKey": DictationHotKey.shared.current?.display ?? NSNull(), "hotKeyRegistered": DictationHotKey.shared.isRegistered,
          "hotKeyStatus": Int(DictationHotKey.shared.status), "polish": DictationSettings.polish,
          "polishUnavailable": DictationPolisher.unavailableReason ?? NSNull(), "problemCount": problemCount,
-         "editing": editTarget != nil]
+         "editing": editTarget != nil, "taiwanModel": taiwanModelState]
+    }
+
+    private var taiwanModelState: [String: Any] {
+        let model = TaiwanASRModel.shared
+        var phase = "idle"
+        switch model.phase {
+        case .idle: break
+        case .importing: phase = "importing"
+        case .failed(let message): phase = "failed: " + message
+        }
+        return ["installed": model.info?.name ?? NSNull(), "bytes": model.info?.bytes ?? 0, "phase": phase,
+                "on": DictationSettings.taiwanModel, "active": TaiwanASRModel.activeDirectory?.path ?? NSNull()]
     }
 }
 
@@ -432,7 +478,19 @@ final class SampleBridge: @unchecked Sendable {
     private var levelSamples = 0
     private var levelSum: Float = 0
     private var peak: Float = 0
+    private var recording: [Float] = []
     var onLevel: ((Float) -> Void)?
+    /// 台灣版辨識要整段錄音（最多 5 分鐘，約 19 MB）
+    var keepsRecording: Bool {
+        get { lock.withLock { keeps } }
+        set { lock.withLock { keeps = newValue } }
+    }
+    private var keeps = false
+
+    /// 拿走這次錄下的聲音
+    func takeRecording() -> [Float] {
+        lock.withLock { let r = recording; recording = []; return r }
+    }
 
     /// 這次聽到的最大音量（0～1）：整段都很小聲就當成沒講話（系統辨識遇到靜音偶爾會冒出一個字）
     var peakLevel: Float {
@@ -447,6 +505,8 @@ final class SampleBridge: @unchecked Sendable {
         levelSamples = 0
         levelSum = 0
         peak = 0
+        recording = []
+        keeps = false
     }
 
     func attach(_ feed: @escaping ([Float]) -> Void) {
@@ -462,6 +522,7 @@ final class SampleBridge: @unchecked Sendable {
         lock.lock()
         let feed = feed
         if feed == nil, pending.count < 16_000 * 30 { pending += samples }
+        if keeps, recording.count < 16_000 * 300 { recording += samples }
         for s in samples { levelSum += s * s }
         levelSamples += samples.count
         var report: Float?
