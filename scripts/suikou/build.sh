@@ -1,0 +1,81 @@
+#!/bin/bash
+# 建置「隨口」（docs/dictation.md §0）：先跑原版 scripts/build-app.sh，再把建好的 .app 改成隨口的身分與名稱、重新簽章。
+# 原版的腳本和介面文字都不改，原作者更新時合併比較不會衝突。
+# 用法：scripts/suikou/build.sh [--debug | --install]
+#   --debug    DEBUG 版（含 shiyinctl 控制通道）
+#   --install  建 release 版並裝到 ~/Applications/Suikou.app
+# 不送匿名統計、不檢查原作者的更新：建置時刻意不帶 SHIYIN_USAGE_URL、SHIYIN_UPDATE_URL。
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+ROOT="$(pwd)"
+BUNDLE_ID="men.chung.suikou"
+SCRATCH="${SHIYIN_SCRATCH:-$HOME/Library/Caches/SuikouBuild}"
+CONFIG_ARG=""
+INSTALL=0
+for arg in "$@"; do
+  case "$arg" in
+    --debug) CONFIG_ARG="--debug" ;;
+    --install) INSTALL=1 ;;
+    *) echo "不認得的參數：$arg" >&2; exit 2 ;;
+  esac
+done
+if [ -n "$CONFIG_ARG" ] && [ "$INSTALL" = 1 ]; then echo "--debug 不能和 --install 一起用" >&2; exit 2; fi
+
+unset SHIYIN_UPDATE_URL SHIYIN_USAGE_URL SHIYIN_DEVELOPER_ID SHIYIN_ICLOUD
+SHIYIN_SCRATCH="$SCRATCH" "$ROOT/scripts/build-app.sh" $CONFIG_ARG
+
+SRC="$SCRATCH/app/Shiyin.app"
+APP="$SCRATCH/app/Suikou.app"
+# 先結束從這個路徑啟動的隨口（同 build-app.sh 的理由：LaunchServices 會把重建的 bundle 當成另一個 app）
+if pgrep -f "$APP/Contents/MacOS/Suikou" >/dev/null; then
+  pkill -TERM -f "$APP/Contents/MacOS/Suikou" || true
+  for _ in $(seq 1 20); do pgrep -f "$APP/Contents/MacOS/Suikou" >/dev/null || break; sleep 0.5; done
+  pkill -KILL -f "$APP/Contents/MacOS/Suikou" || true
+fi
+rm -rf "$APP"
+mv "$SRC" "$APP"
+mv "$APP/Contents/MacOS/Shiyin" "$APP/Contents/MacOS/Suikou"
+/usr/bin/python3 -I "$ROOT/scripts/suikou/rebrand.py" "$APP" "$BUNDLE_ID"
+# 改名之後的圖示（有的話）
+if [ -f "$ROOT/Resources/Suikou/AppIcon.icns" ]; then
+  cp "$ROOT/Resources/Suikou/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+fi
+xattr -cr "$APP"
+
+# 重新簽章：有信任的自簽憑證（Suikou Self-Signed）就用，不然 ad-hoc，designated requirement 只看 bundle id
+SIGN_DIR="$HOME/Library/Application Support/SuikouSigning"
+SIGN_KC="$SIGN_DIR/suikou-signing.keychain-db"
+IDENTITY=""
+if [ -f "$SIGN_KC" ] && [ -f "$SIGN_DIR/password" ]; then
+  security unlock-keychain -p "$(cat "$SIGN_DIR/password")" "$SIGN_KC" 2>/dev/null || true
+  IDENTITY="$(security find-identity -v -p codesigning "$SIGN_KC" 2>/dev/null | awk '/Suikou Self-Signed/ {print $2; exit}')"
+fi
+if [ -n "$IDENTITY" ]; then
+  ORIG_KCS=()
+  while IFS= read -r kc; do ORIG_KCS+=("$kc"); done < <(security list-keychains -d user | sed -e 's/^[[:space:]]*"//' -e 's/"$//')
+  restore_keychains() { security list-keychains -d user -s ${ORIG_KCS[@]+"${ORIG_KCS[@]}"}; }
+  trap restore_keychains EXIT
+  security list-keychains -d user -s "$SIGN_KC" ${ORIG_KCS[@]+"${ORIG_KCS[@]}"}
+  codesign --force --sign "$IDENTITY" --keychain "$SIGN_KC" --timestamp=none --identifier "$BUNDLE_ID" "$APP"
+  restore_keychains
+  trap - EXIT
+  echo "簽章：Suikou Self-Signed"
+else
+  codesign --force --sign - --identifier "$BUNDLE_ID" -r="designated => identifier \"$BUNDLE_ID\"" "$APP"
+  echo "簽章：ad-hoc（每次重建後，輔助使用權限可能要重新允許）"
+fi
+codesign --verify --strict --deep "$APP"
+echo "已建置隨口：$APP"
+
+if [ "$INSTALL" = 1 ]; then
+  if pgrep -xq Suikou; then
+    echo "結束執行中的隨口…"
+    osascript -e "tell application id \"$BUNDLE_ID\" to quit" || true
+    for _ in $(seq 1 60); do pgrep -xq Suikou || break; sleep 0.5; done
+    pgrep -xq Suikou && { echo "隨口沒有結束（可能在錄音或工作中，請手動結束後再試）"; exit 1; }
+  fi
+  mkdir -p "$HOME/Applications"
+  rm -rf "$HOME/Applications/Suikou.app"
+  cp -R "$APP" "$HOME/Applications/Suikou.app"
+  echo "已安裝：$HOME/Applications/Suikou.app"
+fi

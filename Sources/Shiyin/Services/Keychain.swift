@@ -5,9 +5,9 @@ import Security
 /// API key 存在 macOS 鑰匙圈（design §8.4、N6），不寫進檔案或 log
 enum Keychain {
     /// 自簽、ad-hoc 的拾音存的地方
-    static let legacyService = "com.weiwei.shiyin.apikey"
+    static let legacyService = Brand.keychainPrefix + ".apikey"
     /// Developer ID 版存的地方（design §112.4）：舊的項目只信任自簽憑證，換了簽章可能取代、刪不掉，所以另開一個
-    static let newService = "com.weiwei.shiyin.keys"
+    static let newService = Brand.keychainPrefix + ".keys"
     /// 只有 Developer ID 簽的拾音用新的；自簽版不能先搬（自簽版建的新項目，Developer ID 版一樣可能取代不了）
     static let usesNewService = CodeSignature.isDeveloperID
     /// 這一版讀寫的地方

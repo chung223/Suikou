@@ -14,7 +14,7 @@ enum Paths {
         }
         #endif
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Shiyin", isDirectory: true)
+            .appendingPathComponent(Brand.homeFolder, isDirectory: true)
     }()
 
     static var modelsDir: URL { home.appendingPathComponent("models", isDirectory: true) }
