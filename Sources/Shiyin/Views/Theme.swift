@@ -53,7 +53,7 @@ extension Color {
     })
     /// 青瓷綠：主要動作、目前播放的段落
     /// 隨口：主色改成陶土色（docs/dictation.md §12），名字不改，上游更新才合得進來
-    static let celadon = Color(nsColor: .dynamic(light: 0xA9735C, dark: 0xC68E76))
+    static let celadon = Color(nsColor: .dynamic(light: 0x965F49, dark: 0xC68E76))
     /// VU 琥珀：低信心、待確認、進行中
     static let signal = Color(nsColor: .dynamic(light: 0xB97F06, dark: 0xE2AD3B))
 }

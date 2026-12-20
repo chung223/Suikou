@@ -9,7 +9,7 @@ enum SuikouPalette {
     static let panel = dynamic(light: 0xFBF9F6, dark: 0x272B2F)       // 面板
     static let ink = dynamic(light: 0x2E2C2A, dark: 0xECE8E2)         // 主文字
     static let inkSoft = dynamic(light: 0x6F6A64, dark: 0xA39D95)     // 次文字
-    static let clay = dynamic(light: 0xA9735C, dark: 0xC68E76)        // 強調（陶土）
+    static let clay = dynamic(light: 0x965F49, dark: 0xC68E76)        // 強調（陶土）；淺色 12-20 從 A9735C 調深：按鈕白字對比 3.97→5.2、紙底上的字 3.5→4.6
     static let sage = dynamic(light: 0x869484, dark: 0x9DAA9B)        // 輔助（霧灰綠）
     static let ember = dynamic(light: 0xB85C48, dark: 0xD2765F)       // 錄音中、聆聽中（陶土紅）
     static let hairline = dynamic(light: 0xE4DED5, dark: 0x363B40)    // 細框線
