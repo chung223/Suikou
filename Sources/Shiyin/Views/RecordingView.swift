@@ -194,7 +194,7 @@ struct RecordingPanel: View {
     private func controls(_ recorder: Recorder) -> some View {
         HStack(spacing: 14) {
             HStack(spacing: 8) {
-                Circle().fill(recorder.isPaused ? Color.secondary : .red).frame(width: 10, height: 10)
+                Circle().fill(recorder.isPaused ? Color.secondary : .recordingDot).frame(width: 10, height: 10)
                 Text(recorder.isPaused ? "已暫停" : "錄音中")
                 RecorderClock(recorder: recorder).foregroundStyle(.secondary)
             }
@@ -305,7 +305,7 @@ struct RecordingPanel: View {
     private func stopButton(_ recorder: Recorder) -> some View {
         Button("停止並轉錄", systemImage: "stop.fill") { recorder.stop() }
             .buttonStyle(.borderedProminent)
-            .tint(.red)
+            .tint(.recordingDot)
             .help("停止錄音，開始正式轉錄")
     }
 

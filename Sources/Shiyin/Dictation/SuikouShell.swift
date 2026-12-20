@@ -132,3 +132,51 @@ struct DictationMenuSection: View {
         }
     }
 }
+
+// MARK: 視窗底色（docs/dictation.md §12）
+
+/// 隨口的視窗底色改成米灰紙（深色是夜霧灰），不用系統的純白、純黑。只改 NSWindow 的底色，
+/// 畫在上面的會議頁版面不動（原作者更新才合得進來）。拾音原版不套用
+private final class SuikouPaperView: NSView {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard Brand.isSuikou, let window else { return }
+        window.backgroundColor = NSColor(SuikouPalette.paper)
+    }
+}
+
+private struct SuikouPaperAccessor: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { SuikouPaperView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+extension View {
+    func suikouPaper() -> some View { background(SuikouPaperAccessor().frame(width: 0, height: 0)) }
+
+    /// 主視窗的工具列（右邊頂端那條）：系統預設淺色是純白、深色是一條灰，改成跟底色連成一片
+    @ViewBuilder func suikouToolbarPaper() -> some View {
+        if Brand.isSuikou {
+            toolbarBackground(SuikouPalette.paper, for: .windowToolbar)
+        } else {
+            self
+        }
+    }
+
+    /// 設定頁這類 Form：系統的灰白底改成底色（分組的白框照舊）
+    @ViewBuilder func suikouFormPaper() -> some View {
+        if Brand.isSuikou {
+            scrollContentBackground(.hidden).background(SuikouPalette.paper)
+        } else {
+            self
+        }
+    }
+
+    /// 側欄：系統的冷灰改成暖一點的紙色（淺色比內容深一階、深色比內容亮一階，跟系統的習慣一樣）
+    @ViewBuilder func suikouSidebar() -> some View {
+        if Brand.isSuikou {
+            scrollContentBackground(.hidden).background(SuikouPalette.sidebar)
+        } else {
+            self
+        }
+    }
+}

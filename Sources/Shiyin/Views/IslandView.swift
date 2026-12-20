@@ -161,7 +161,7 @@ struct IslandRoot: View {
             Image(systemName: "pause.fill").font(.system(size: 10)).foregroundStyle(.white.opacity(0.8))
         } else {
             Circle()
-                .fill(state.hintKey != nil ? Color.signal : Color.red)
+                .fill(state.hintKey != nil ? Color.signal : Color.recordingDot)
                 .frame(width: 8, height: 8)
         }
     }

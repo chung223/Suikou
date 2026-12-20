@@ -71,7 +71,7 @@ struct MenuBarContent: View {
         if recorder.isRecording {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Circle().fill(recorder.isPaused ? Color.secondary : .red).frame(width: 8, height: 8)
+                    Circle().fill(recorder.isPaused ? Color.secondary : .recordingDot).frame(width: 8, height: 8)
                     Text(recorder.isPaused ? "已暫停" : "錄音中")
                     RecorderClock(recorder: recorder).foregroundStyle(.secondary)
                     Spacer()

@@ -159,6 +159,7 @@ struct SettingsView: View {
                 }
             }
             .listStyle(.sidebar)
+            .suikouSidebar()   // 隨口：側欄底色（docs/dictation.md §12）
             .searchable(text: $query, placement: .sidebar, prompt: Text("搜尋設定"))
             .onChange(of: query) { _, value in
                 // 只剩一頁時直接選它（R108.4）
@@ -178,6 +179,8 @@ struct SettingsView: View {
             .toolbar(removing: .sidebarToggle)
         } detail: {
             SettingsPageView(page: page)
+                .suikouFormPaper()      // 隨口：內容底色、工具列底色（docs/dictation.md §12）
+                .suikouToolbarPaper()
                 .navigationTitle(page.title)
         }
         .frame(minWidth: 720, idealWidth: 820, minHeight: 500, idealHeight: Self.idealHeight)

@@ -27,7 +27,7 @@ struct RecordingControls: View {
                     if let id = model.recorder.meetingId { model.reveal(id) }
                 } label: {
                     HStack(spacing: 6) {
-                        Circle().fill(model.recorder.isPaused ? Color.secondary : .red).frame(width: 8, height: 8)
+                        Circle().fill(model.recorder.isPaused ? Color.secondary : .recordingDot).frame(width: 8, height: 8)
                         RecorderClock(recorder: model.recorder)
                     }
                 }

@@ -194,9 +194,11 @@ struct MainView: View {
         @Bindable var model = model
         NavigationSplitView {
             SidebarView()
+                .suikouSidebar()   // 隨口：側欄底色（docs/dictation.md §12）
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 380)
         } detail: {
             detailContent
+                .suikouToolbarPaper()   // 隨口：工具列底色（docs/dictation.md §12）
         }
         .dropDestination(for: URL.self) { urls, _ in
             // 瀏覽器拖過來的網址（網址列、頁面上的連結）：打開「從網址匯入」（R156.12）；檔案照舊匯入
@@ -344,7 +346,8 @@ struct MeetingRowView: View {
 
     private var color: Color {
         switch status {
-        case .recording, .failed: return .red
+        case .recording: return .recordingDot
+        case .failed: return .red
         case .queued, .transcribing, .summarizing, .review: return .signal
         default: return .secondary
         }

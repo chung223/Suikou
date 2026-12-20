@@ -5,6 +5,7 @@ import SwiftUI
 /// 暫定值，等圖示定了再從圖示取色微調。
 enum SuikouPalette {
     static let paper = dynamic(light: 0xF4F1EC, dark: 0x1E2124)       // 底
+    static let sidebar = dynamic(light: 0xECE7DF, dark: 0x25292D)     // 側欄
     static let panel = dynamic(light: 0xFBF9F6, dark: 0x272B2F)       // 面板
     static let ink = dynamic(light: 0x2E2C2A, dark: 0xECE8E2)         // 主文字
     static let inkSoft = dynamic(light: 0x6F6A64, dark: 0xA39D95)     // 次文字
@@ -23,4 +24,10 @@ enum SuikouPalette {
         NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
                 blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
     }
+}
+
+extension Color {
+    /// 錄音中的紅點、停止錄音鈕：隨口用陶土紅（docs/dictation.md §12），拾音原版照舊用系統紅。
+    /// 出錯的紅（失敗、錯誤訊息）不換，才分得出「在錄」和「壞了」
+    static var recordingDot: Color { Brand.isSuikou ? SuikouPalette.ember : .red }
 }

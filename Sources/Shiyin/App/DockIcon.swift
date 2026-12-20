@@ -60,6 +60,8 @@ extension View {
     /// 一般視窗的內容（design §113）：出現時把拾音放回 Dock，消失（視窗關掉）後重算
     func dockIconWindow() -> some View {
         onAppear { DockIcon.windowAppeared() }
+            .suikouPaper()   // 隨口：視窗底色（docs/dictation.md §12）
+            .suikouToolbarPaper()
             .onDisappear { DispatchQueue.main.async { MainActor.assumeIsolated { DockIcon.update() } } }
     }
 }
