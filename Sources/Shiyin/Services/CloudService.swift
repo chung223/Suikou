@@ -17,7 +17,8 @@ enum CloudService {
         #endif
     }
 
-    nonisolated static var isAvailable: Bool { released || debugURL != nil }
+    /// 隨口：拾音雲端是原作者的服務，分支版當作沒開放（R136.8：介面上不出現雲端）
+    nonisolated static var isAvailable: Bool { (released && !Brand.isSuikou) || debugURL != nil }
     nonisolated static var url: URL { debugURL ?? defaultURL }
 
     /// 這台電腦的雲端服務算在哪個工作區（個人、團隊；伺服器 SR18.5）：送給雲端的請求帶 X-Shiyin-Workspace

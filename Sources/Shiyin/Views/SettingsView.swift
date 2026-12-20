@@ -24,7 +24,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: String(localized: "一般")
         case .ai: String(localized: "AI 工具")
         case .enterprise: String(localized: "帳號")
-        case .status: String(localized: "檢查與更新")
+        case .status: Brand.isSuikou ? MeetingLanguage.ui(zh: "版本與環境", en: "Version & Environment") : String(localized: "檢查與更新")
         case .dictation: MeetingLanguage.ui(zh: "語音輸入", en: "Dictation")
         }
     }
@@ -65,7 +65,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     /// 側欄的分組（組和組之間空一點）
     static let groups: [[SettingsPage]] = [[.provider, .templates], [.recording, .dictation, .transcription, .models], [.speakers, .glossary],
-                                           [.general, .ai, .enterprise, .status]]
+                                           Brand.isSuikou ? [.general, .ai, .status] : [.general, .ai, .enterprise, .status]]   // 隨口：不放「帳號」
 
     /// 搜尋用（R108.4）：那一頁項目的名稱，加上常用的說法
     var keywords: [String] {

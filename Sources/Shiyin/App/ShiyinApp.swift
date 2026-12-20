@@ -86,7 +86,8 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            Button("檢查更新…") { Task { await model.checkForUpdatesFromMenu() } }
+            // 隨口：不檢查更新（原作者的更新會把隨口換回拾音）
+            if !Brand.isSuikou { Button("檢查更新…") { Task { await model.checkForUpdatesFromMenu() } } }
         }
         // 設定是一般視窗（D185），選單列的「設定⋯」、⌘, 自己接
         CommandGroup(replacing: .appSettings) {
@@ -154,7 +155,8 @@ struct AppCommands: Commands {
         CommandGroup(replacing: .help) {
             Button("拾音使用說明") { openWindow(id: "guide") }
                 .keyboardShortcut("?", modifiers: .command)
-            Button("回報問題…") { openWindow(id: "report") }
+            // 隨口：回報問題會開原作者的 GitHub，不放
+            if !Brand.isSuikou { Button("回報問題…") { openWindow(id: "report") } }
         }
         CommandMenu("會議") {
             ForEach(Array(DetailTab.allCases.enumerated()), id: \.element) { index, tab in

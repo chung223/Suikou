@@ -97,7 +97,7 @@ struct GuideView: View {
                 GuideBullet(String(localized: "錄一場不會一直守著的線上分享、講座時，按錄音畫面計時旁邊的「定時停止」，選 1 小時後、2 小時後或「指定時間…」（例如 16:00），時間到拾音會自己停止並轉錄，暫停也照算。選單列的拾音圖示、「檔案」選單也可以設定或取消。"))
                 // 匯出的進度（design §94、R120）
                 GuideBullet(String(localized: "匯出錄音、整場會議封包時看得到完成的百分比，可以中途取消。"))
-                GuideBullet(String(localized: "遇到問題，可以從「輔助說明」選單選「回報問題…」，會附上版本和環境（不含會議內容）。"))
+                if !Brand.isSuikou { GuideBullet(String(localized: "遇到問題，可以從「輔助說明」選單選「回報問題…」，會附上版本和環境（不含會議內容）。")) }
             }
 
             // 會議的參考文件（design §39.6、R61.10）
@@ -122,7 +122,12 @@ struct GuideView: View {
                 GuideBullet(String(localized: "「說話者」：拾音認識的人和他們的聲紋，可以改名、刪除，或關掉記住聲音的功能。"))
                 // 詞彙表放在側欄（design §103、R129.3）
                 GuideBullet(String(localized: "詞彙表在主視窗側欄的「詞彙」：加入系統名、產品名、人名的正確寫法，這對專有名詞的正確率影響很大。在上面的框打字就能找，沒有的詞按 Return 加入（可以一次貼上好幾個）；點一下選、⌘ 或 ⇧ 點選好幾個一起加到群組或刪除，雙擊直接改；匯入匯出在右上角的「⋯」。轉錄時會先放跟這場會議有關的詞。設定的「詞彙表」頁有「打開詞彙表」。"))
-                GuideBullet(String(localized: "「檢查與更新」：檢查更新（有新版時拾音會詢問，同意後自動下載、驗證並重新打開；也可以從「拾音」選單選「檢查更新…」）、環境檢查；錄音和模型佔用的空間在「模型與空間」。"))
+                if Brand.isSuikou {
+                    GuideBullet(MeetingLanguage.ui(zh: "「版本與環境」：目前的版本、環境檢查；錄音和模型佔用的空間在「模型與空間」。",
+                                                   en: "Version & Environment: the current version and environment check. Space used by recordings and models is under Models & Storage."))
+                } else {
+                    GuideBullet(String(localized: "「檢查與更新」：檢查更新（有新版時拾音會詢問，同意後自動下載、驗證並重新打開；也可以從「拾音」選單選「檢查更新…」）、環境檢查；錄音和模型佔用的空間在「模型與空間」。"))
+                }
                 // 分享畫面時藏起拾音的視窗（design §53、R77.2）
                 GuideBullet(String(localized: "「一般」的「分享畫面時藏起拾音的視窗」：打開後，用 Zoom、Teams、Google Meet 分享整個螢幕時別人看不到拾音，截圖、螢幕錄影也拍不到。"))
                 // 只在選單列（design §113、R141）
@@ -132,7 +137,7 @@ struct GuideView: View {
                     GuideBullet(String(localized: "「帳號」：登入的公司伺服器、你的帳號，可以選要不要用它整理，或登出。公司的伺服器沒有提供轉錄，錄音在這台 Mac 上轉錄。整理工具選「公司」就用公司的模型。"))
                 } else if EnterpriseServer.shared.hasAccount {
                     GuideBullet(String(localized: "「帳號」：登入的拾音雲端或公司的伺服器、你的帳號，可以選要不要用它轉錄、整理，或登出。整理工具選「公司」或「拾音雲端」就用那邊的模型。"))
-                } else if !CloudService.isAvailable {
+                } else if !CloudService.isAvailable && !Brand.isSuikou {
                     // 雲端還沒開放（R136.8）：帳號只能登入公司的伺服器
                     GuideBullet(String(localized: "「帳號」：輸入公司給的網址，登入公司架好的拾音伺服器，就能用公司的伺服器轉錄、整理、分享會議（拾音雲端即將推出）。不登入也能用所有本機的功能。"))
                 }

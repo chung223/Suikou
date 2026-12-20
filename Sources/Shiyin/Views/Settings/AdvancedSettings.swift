@@ -55,6 +55,10 @@ struct AdvancedSettings: View {
                 }
             case .status:
                 // app 內更新（R10.6）
+                if Brand.isSuikou {
+                    // 隨口：只顯示版本，不檢查更新（原作者的更新會把隨口換回拾音）
+                    Section { LabeledContent("目前版本", value: Updater.currentVersion) }
+                } else {
                 Section("更新") {
                     LabeledContent("目前版本", value: Updater.currentVersion)
                     TextField("更新網址", text: $updateURL,
@@ -77,6 +81,7 @@ struct AdvancedSettings: View {
                     if let progress = model.updater.progress {
                         if let fraction = progress.fraction { ProgressView(value: fraction).tint(.signal) } else { ProgressView().progressViewStyle(.linear) }
                     }
+                }
                 }
                 Section("環境檢查") {
                     ForEach(model.environment.items) { item in
