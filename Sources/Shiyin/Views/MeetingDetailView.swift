@@ -426,7 +426,7 @@ struct EditInfoForm: View {
                     onDone()
                 }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
                 .disabled(!changed)
                 .help(changed ? "" : String(localized: "還沒有修改"))
             }

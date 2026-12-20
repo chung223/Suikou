@@ -159,7 +159,7 @@ struct MeetingEditSheet: View {
                 .keyboardShortcut(.cancelAction)
             Button("套用…", action: confirmApply)
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
                 .disabled(!editor.hasChanges || editor.plan.duration < 1)
         }
     }

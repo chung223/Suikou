@@ -184,7 +184,7 @@ struct SettingsView: View {
                 .navigationTitle(page.title)
         }
         .frame(minWidth: 720, idealWidth: 820, minHeight: 500, idealHeight: Self.idealHeight)
-        .tint(.celadon)
+        .tint(.celadonTint)
     }
 
     private static var idealHeight: CGFloat {

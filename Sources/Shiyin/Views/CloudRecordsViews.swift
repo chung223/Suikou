@@ -187,7 +187,7 @@ struct CloudEnableSheet: View {
                     onEnabled()
                 }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
             }
         }
         .sheetChrome()

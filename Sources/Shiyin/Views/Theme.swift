@@ -54,6 +54,15 @@ extension Color {
     /// 青瓷綠：主要動作、目前播放的段落
     /// 隨口：主色改成陶土色（docs/dictation.md §12），名字不改，上游更新才合得進來
     static let celadon = Color(nsColor: .dynamic(light: 0x965F49, dark: 0xC68E76))
+    /// 上面要放白字的填色（主要按鈕、Return 預設按鈕、會議偵測提示的按鈕）。整頁的 tint 照用 `celadon`：無框按鈕、連結的字也吃 tint，
+    /// 用這個暗色在深色底上只有 2.9（12-21 量「略過」）。macOS 畫填色按鈕會比設定的顏色亮一些
+    /// （2026-12-21 截圖量：設 #965F49 畫出 #A7725B、設 #A0644E 畫出 #B07860，約 +17/+20/+18），
+    /// 所以設成 #8C4E3A，畫出來約 #9D624C，白字對比約 4.9（WCAG 一般文字要 4.5；原本淺色實際 3.99、深色 2.79）。
+    /// 字、圖示照用 `celadon`：在深色底上要夠亮（#C68E76 對深底 5.8），一個顏色顧不了兩邊。系統強調色 AccentColor 也用這個值
+    static let celadonFill = Color(nsColor: .dynamic(light: 0x8C4E3A, dark: 0x8C4E3A))
+    /// 整頁的 tint（無框按鈕、連結的字、開關、選取）：系統畫的時候一樣會調亮，淺色設 #965F49 的「略過」實際只有 3.6，
+    /// 所以淺色改暗成 #84472F（畫出約 #955B41，對紙底約 4.9）；深色照用 #C68E76（無框按鈕的字畫出 #D19F88，對深底 6.1）
+    static let celadonTint = Color(nsColor: .dynamic(light: 0x84472F, dark: 0xC68E76))
     /// VU 琥珀：低信心、待確認、進行中
     static let signal = Color(nsColor: .dynamic(light: 0xB97F06, dark: 0xE2AD3B))
 }
@@ -61,7 +70,7 @@ extension Color {
 extension View {
     /// 填色的主要按鈕：一律青瓷綠，不看外面的 tint（design §102.5）。會議頁整個是 `.tint(.primary)`，直接用
     /// `.borderedProminent` 的話視窗在最前面時是黑底、字看不見（GitHub #39）；要別的顏色（停止錄音的紅）不要用這個
-    func primaryActionStyle() -> some View { buttonStyle(.borderedProminent).tint(.celadon) }
+    func primaryActionStyle() -> some View { buttonStyle(.borderedProminent).tint(.celadonFill) }
 }
 
 extension Color {

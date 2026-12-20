@@ -62,7 +62,7 @@ struct MenuBarContent: View {
         }
         .padding(14)
         .frame(width: 290, alignment: .leading)
-        .tint(.celadon)
+        .tint(.celadonTint)
     }
 
     @ViewBuilder

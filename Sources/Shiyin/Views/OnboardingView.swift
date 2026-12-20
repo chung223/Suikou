@@ -86,7 +86,7 @@ struct OnboardingView: View {
         }
         .padding(32)
         .frame(width: 600, height: 560)
-        .tint(.celadon)
+        .tint(.celadonTint)
         .onAppear {
             // 模型從引導打開就在背景下載，不佔一步（R44.6）；正式轉錄選了 macOS 內建就不用
             // 轉錄用企業伺服器時不用下載（R50.7）

@@ -135,7 +135,7 @@ private struct UsageStatsSheet: View {
                 }
                 if didReset { Text("已重設匿名 ID").font(.callout).foregroundStyle(.secondary) }
                 Spacer()
-                Button("完成", action: done).keyboardShortcut(.defaultAction)
+                Button("完成", action: done).keyboardShortcut(.defaultAction).tint(.celadonFill)
             }
         }
         .padding(20)

@@ -53,7 +53,7 @@ struct NotesEditor: View {
                     .keyboardShortcut(.cancelAction)
                 Button("完成") { onFinish(true) }
                     .buttonStyle(SheetPillButtonStyle(.primary, compact: true))
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).tint(.celadonFill)
             }
             .padding(.horizontal, 32)
             .padding(.vertical, 10)

@@ -174,13 +174,13 @@ struct VoiceEnrollmentSheet: View {
                 switch enrollment.phase {
                 case .recording:
                     Button("完成") { save() }
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(.defaultAction).tint(.celadonFill)
                         .disabled(!enrollment.canFinish || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 case .computing:
                     ProgressView().controlSize(.small)
                 case .idle, .failed:
                     Button(enrollment.seconds > 0 ? "重新開始" : "開始") { enrollment.start() }
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(.defaultAction).tint(.celadonFill)
                 }
             }
         }

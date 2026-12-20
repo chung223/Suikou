@@ -60,7 +60,7 @@ struct RenameSpeakerSheet: View {
                         .keyboardShortcut(.cancelAction)
                     Button("儲存") { save(trimmed, learnable) }
                         .buttonStyle(SheetPillButtonStyle(.primary))
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(.defaultAction).tint(.celadonFill)
                         .disabled(!canSave)
                 }
             }

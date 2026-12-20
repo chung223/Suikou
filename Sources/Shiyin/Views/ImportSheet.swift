@@ -80,7 +80,7 @@ struct ImportSheet: View {
                                                       minSpeakers: speakerCount == 0 ? nil : speakerCount))
                 }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
             }
         }
         .sheetChrome(width: 480)

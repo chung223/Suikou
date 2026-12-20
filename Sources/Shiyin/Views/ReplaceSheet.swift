@@ -53,7 +53,7 @@ struct ReplaceSheet: View {
                     result = model.replace(find: find, with: replacement, addToGlossary: addToGlossary)
                 }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
                 .disabled(find.isEmpty || find == replacement || preview?.isEmpty == true)
                 // 停用時寫原因（R160.7）
                 .help(find.isEmpty ? String(localized: "先填錯誤寫法") : find == replacement ? String(localized: "錯誤寫法和正確寫法一樣")

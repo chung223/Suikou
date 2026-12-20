@@ -28,17 +28,17 @@ struct ImportLinkSheet: View {
                         NSWorkspace.shared.open(ready.link.webURL)
                         dismiss()
                     }
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).tint(.celadonFill)
                     .buttonStyle(SheetPillButtonStyle(.primary))
                 } else if case .needsConsent = state.status {
                     // 使用說明（R156.3）：勾了才能按
                     Button("同意並繼續") { state.acceptConsent() }
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(.defaultAction).tint(.celadonFill)
                         .buttonStyle(SheetPillButtonStyle(.primary))
                         .disabled(!state.consentChecked)
                 } else {
                     Button("匯入") { importNow() }
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(.defaultAction).tint(.celadonFill)
                         .buttonStyle(SheetPillButtonStyle(.primary))
                         .disabled(state.ready == nil && state.media == nil)
                 }

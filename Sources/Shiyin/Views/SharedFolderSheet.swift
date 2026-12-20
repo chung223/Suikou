@@ -188,7 +188,7 @@ struct SharedFolderSheet: View {
                         model.cloudEnablePrompt = CloudEnablePrompt(reopenSharing: folderId)
                     }
                     .buttonStyle(SheetPillButtonStyle(.primary))
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).tint(.celadonFill)
                 }
             } else {
                 Button("完成") { dismiss() }
@@ -376,7 +376,7 @@ struct SharedFolderMoveSheet: View {
                     model.moveToSharedFolderWithCloud(prompt)
                 }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
             }
         }
         .sheetChrome()

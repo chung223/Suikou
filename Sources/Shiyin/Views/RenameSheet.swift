@@ -26,7 +26,7 @@ struct RenameSheet: View {
                 Button(isEmptyNew ? String(localized: "建立") : isNewGlossaryGroup ? String(localized: "建立並加入")
                        : isNew ? String(localized: "建立並移入") : String(localized: "儲存")) { save() }
                     .buttonStyle(SheetPillButtonStyle(.primary))
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).tint(.celadonFill)
                     .disabled(!canSave)
             }
         }

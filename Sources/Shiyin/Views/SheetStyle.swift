@@ -382,7 +382,7 @@ struct ConfirmSheet: View {
                     request.action()
                 }
                 .buttonStyle(SheetPillButtonStyle(request.destructive ? .destructive : .primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
             }
         }
         .sheetChrome()

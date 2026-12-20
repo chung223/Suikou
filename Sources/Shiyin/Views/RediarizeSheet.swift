@@ -32,7 +32,7 @@ struct RediarizeSheet: View {
                     dismiss()
                 }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
             }
         }
         .sheetChrome()

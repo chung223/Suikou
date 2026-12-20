@@ -77,7 +77,7 @@ struct FolderRuleSheet: View {
                     dismiss()
                 }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
             }
         }
         .sheetChrome(width: 480)

@@ -96,7 +96,7 @@ struct StopTimerSheet: View {
                 // 「設定」在別處是名詞（Settings），這裡是動詞
                 Button(MeetingLanguage.ui(zh: "設定", en: "Set")) { if let time { save(time) } }
                     .buttonStyle(SheetPillButtonStyle(.primary))
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).tint(.celadonFill)
                     .disabled(time == nil)
             }
         }

@@ -281,7 +281,7 @@ private struct MeetingPromptView: View {
                 Spacer()
                 ForEach(Array(buttons.enumerated()), id: \.offset) { index, button in
                     if index == buttons.count - 1 {
-                        Button(button.0, action: button.1).buttonStyle(.borderedProminent)
+                        Button(button.0, action: button.1).buttonStyle(.borderedProminent).tint(.celadonFill)
                     } else {
                         Button(button.0, action: button.1)
                     }
@@ -290,6 +290,6 @@ private struct MeetingPromptView: View {
         }
         .padding(16)
         .frame(width: 360)
-        .tint(.celadon)
+        .tint(.celadonTint)
     }
 }

@@ -305,7 +305,7 @@ struct RecordingPanel: View {
     private func stopButton(_ recorder: Recorder) -> some View {
         Button("停止並轉錄", systemImage: "stop.fill") { recorder.stop() }
             .buttonStyle(.borderedProminent)
-            .tint(.recordingDot)
+            .tint(.recordingFill)
             .help("停止錄音，開始正式轉錄")
     }
 

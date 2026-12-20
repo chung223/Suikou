@@ -27,7 +27,7 @@ struct ShiyinApp: App {
 
         Window("拾音使用說明", id: "guide") {
             GuideView()
-                .tint(.celadon)
+                .tint(.celadonTint)
                 .frame(minWidth: 520, minHeight: 480)
                 .chineseGlyphs()
                 .dockIconWindow()

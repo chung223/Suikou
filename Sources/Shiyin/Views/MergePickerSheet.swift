@@ -43,7 +43,7 @@ struct MergePickerSheet: View {
                     dismiss()
                 }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
                 .disabled(picked == nil)
             }
         }

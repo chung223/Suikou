@@ -201,7 +201,7 @@ struct MoveScreenSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("儲存") { if let seconds { save(seconds) } }
                     .buttonStyle(SheetPillButtonStyle(.primary))
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).tint(.celadonFill)
                     .disabled(!canSave)
             }
         }

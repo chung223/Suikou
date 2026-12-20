@@ -346,7 +346,7 @@ struct AccountSheet: View {
                 Spacer()
                 if signedIn {
                     Button("完成") { dismiss() }
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(.defaultAction).tint(.celadonFill)
                         .buttonStyle(SheetPillButtonStyle(.primary))
                 } else {
                     Button("先不要") { signIn.cancel(); dismiss() }

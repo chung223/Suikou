@@ -36,7 +36,7 @@ struct ReportProblemView: View {
                     dismissWindow(id: "report")
                 }
                 .primaryActionStyle()
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
             }
         }
         .padding(20)

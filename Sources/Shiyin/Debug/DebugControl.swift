@@ -1827,14 +1827,14 @@ enum DebugControl {
                     if let meeting = model.detail?.meeting { AnyView(EditInfoForm(meeting: meeting) {}.environment(model)) } else { AnyView(EmptyView()) }
                 case "replace": AnyView(ReplaceSheet(initialFind: "Lumeo").environment(model))
                 case "stoptimer": AnyView(StopTimerSheet().environment(model))   // 定時停止的「指定時間…」（design §84）
-                case "menubar": AnyView(MenuBarContent().environment(model).tint(.celadon))   // 選單列的小視窗（snapshot 畫不出裡面的 Menu）
+                case "menubar": AnyView(MenuBarContent().environment(model).tint(.celadonTint))   // 選單列的小視窗（snapshot 畫不出裡面的 Menu）
                 case "noteseditor":   // 編輯會議紀錄（紀錄分頁的「編輯」，R6.6）
                     if let notes = model.detail?.notes {
                         AnyView(NotesEditor(notes: .constant(notes)) { _ in }.frame(width: 900, height: 560).environment(model))
                     } else { AnyView(EmptyView()) }
                 case "askall": AnyView(AskAllView().frame(width: 640, height: 560).environment(model))   // 問所有會議的視窗（design §107）
                 case "dictationhistory": AnyView(DictationHistoryView())   // 隨口的語音輸入紀錄（docs/dictation.md §5）
-                case "account": AnyView(AccountSheet().environment(model).tint(.celadon))   // 舊用戶的帳號彈窗（design §109.3）
+                case "account": AnyView(AccountSheet().environment(model).tint(.celadonTint))   // 舊用戶的帳號彈窗（design §109.3）
                 case "rediarize":   // 重新辨識說話者（示範會議沒有錄音，requestRediarize 打不開）
                     { model.rediarizeMeetingId = model.selection; return AnyView(RediarizeSheet().environment(model)) }()
                 // rename [說話者編號]：重新命名說話者的彈窗（R160.2），用目前選取的會議
@@ -2661,7 +2661,7 @@ private struct SnapshotView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             PlayerBar(detail: detail)
         }
-        .tint(.celadon)
+        .tint(.celadonTint)
     }
 }
 #endif

@@ -96,7 +96,7 @@ struct ExportSheet: View {
                 }
                 Button("存檔…") { exportTask = Task { await save() } }
                     .buttonStyle(SheetPillButtonStyle(.primary))
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).tint(.celadonFill)
                     .disabled(working)
             }
         }

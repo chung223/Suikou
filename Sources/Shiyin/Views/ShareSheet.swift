@@ -420,7 +420,7 @@ struct ShareSheet: View {
             .keyboardShortcut(.cancelAction)
             Button("寫 email…") { writeEmail() }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
                 .disabled(model.shareBusy || chosenAttachments.isEmpty)
         }
     }
@@ -448,7 +448,7 @@ struct ShareSheet: View {
                     if UserDefaults.standard.bool(forKey: AppSettings.shareNoticeShown) { share() } else { confirmShareNotice() }
                 }
                 .buttonStyle(SheetPillButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction).tint(.celadonFill)
                 .disabled(model.shareBusy || !loaded || passwordMissing)
             }
         }
