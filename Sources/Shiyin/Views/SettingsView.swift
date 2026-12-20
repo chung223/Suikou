@@ -162,7 +162,7 @@ struct SettingsView: View {
             .searchable(text: $query, placement: .sidebar, prompt: Text("搜尋設定"))
             .onChange(of: query) { _, value in
                 // 只剩一頁時直接選它（R108.4）
-                let found = SettingsPage.allCases.filter { $0.matches(value) }
+                let found = SettingsPage.groups.joined().filter { $0.matches(value) }   // 隨口：只搜側欄有列的頁（藏起來的帳號頁不會被搜到）
                 if !value.isEmpty, found.count == 1, let only = found.first { select(only) }
             }
             .onChange(of: storedPage) { _, value in
