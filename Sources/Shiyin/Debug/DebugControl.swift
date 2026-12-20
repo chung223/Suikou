@@ -1792,7 +1792,7 @@ enum DebugControl {
             window.isReleasedWhenClosed = false
             // editinfo、replace：會議頁裡自己打開的彈窗（編輯會議資訊、用詞修正，design §80），用目前選取的會議
             if args.count > 1, ["import", "rename", "editinfo", "replace", "rediarize", "noteseditor", "stoptimer", "menubar", "askall", "account", "cloudenable", "activity",
-                                "sharedfolder", "sharedmove", "floatmenu"].contains(args[1]) {
+                                "sharedfolder", "sharedmove", "floatmenu", "dictationhistory"].contains(args[1]) {
                 window.identifier = NSUserInterfaceItemIdentifier("\(args[1])-preview")
                 window.title = window.identifier!.rawValue
                 let view: AnyView = switch args[1] {
@@ -1833,6 +1833,7 @@ enum DebugControl {
                         AnyView(NotesEditor(notes: .constant(notes)) { _ in }.frame(width: 900, height: 560).environment(model))
                     } else { AnyView(EmptyView()) }
                 case "askall": AnyView(AskAllView().frame(width: 640, height: 560).environment(model))   // 問所有會議的視窗（design §107）
+                case "dictationhistory": AnyView(DictationHistoryView())   // 隨口的語音輸入紀錄（docs/dictation.md §5）
                 case "account": AnyView(AccountSheet().environment(model).tint(.celadon))   // 舊用戶的帳號彈窗（design §109.3）
                 case "rediarize":   // 重新辨識說話者（示範會議沒有錄音，requestRediarize 打不開）
                     { model.rediarizeMeetingId = model.selection; return AnyView(RediarizeSheet().environment(model)) }()

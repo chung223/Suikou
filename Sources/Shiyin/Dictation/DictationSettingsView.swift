@@ -9,6 +9,8 @@ struct DictationSettingsView: View {
     @AppStorage(DictationSettings.fixTermsKey) private var fixTerms = true
     @AppStorage(DictationSettings.voiceEditKey) private var voiceEdit = true
     @AppStorage(DictationSettings.appToneKey) private var appTone = true
+    @AppStorage(DictationSettings.historyKey) private var keepHistory = true
+    @Environment(\.openWindow) private var openWindow
     @State private var recording = false
     @State private var monitor: Any?
     @State private var trusted = TextInserter.isTrusted
@@ -98,6 +100,21 @@ struct DictationSettingsView: View {
                                                 en: "Fixes words misheard as sound-alikes using your Glossary, and corrects English words (comit → commit, line → LINE). Runs on this Mac, no AI needed."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
+                }
+            }
+            .disabled(!enabled)
+
+            Section {
+                Toggle(isOn: $keepHistory) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MeetingLanguage.ui(zh: "留語音輸入紀錄", en: "Keep dictation history"))
+                        Text(MeetingLanguage.ui(zh: "打出去的字留 \(DictationHistory.keepDays) 天，可以搜尋、再複製。只存在這台電腦。",
+                                                en: "Keeps what you dictated for \(DictationHistory.keepDays) days so you can search and copy it again. Stored on this Mac only."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Button(MeetingLanguage.ui(zh: "打開紀錄", en: "Open History")) {
+                    openWindow(id: DictationHistoryView.windowID)
                 }
             }
             .disabled(!enabled)

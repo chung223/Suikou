@@ -1,5 +1,5 @@
 #if DEBUG
-import Foundation
+import AppKit
 
 /// 語音輸入的驗證指令（docs/dictation.md §10），由 DebugControl 轉過來：
 /// - dictate start|stop|cancel|down|up：等於按下、放開（或點一下）快捷鍵；start/stop 是點一下開始、再按一下結束
@@ -30,7 +30,13 @@ enum DictationDebug {
             let speed = args.first { $0.hasPrefix("speed=") }.flatMap { Double($0.dropFirst(6)) } ?? 1
             let source = FileSource(url: url, speed: speed)
             controller.debugSelection = args.first { $0.hasPrefix("select=") }.map { String($0.dropFirst(7)) }
-            controller.debugApp = args.first { $0.hasPrefix("app=") }.map { AppTone.Target(bundleID: String($0.dropFirst(4)), name: String($0.dropFirst(4))) }
+            // app=<bundle id>：名稱用裝在這台的 App 的顯示名稱（紀錄裡看得到），沒裝就用 bundle id
+            controller.debugApp = args.first { $0.hasPrefix("app=") }.map { arg in
+                let id = String(arg.dropFirst(4))
+                let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+                    .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? id
+                return AppTone.Target(bundleID: id, name: name)
+            }
             let began = Date()
             source.onEnded = { Task { @MainActor in DictationController.shared.stop() } }
             controller.resultSink = paste ? nil : { result in

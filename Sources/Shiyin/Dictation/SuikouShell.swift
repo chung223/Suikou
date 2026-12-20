@@ -87,6 +87,7 @@ struct SuikouPurposePage: View {
 struct DictationMenuSection: View {
     @AppStorage(DictationSettings.enabledKey) private var enabled = false
     @AppStorage(DictationSettings.hotKeyKey) private var storedHotKey = DictationShortcut.default.stored
+    @Environment(\.openWindow) private var openWindow
     let controller = DictationController.shared
 
     var body: some View {
@@ -109,6 +110,11 @@ struct DictationMenuSection: View {
                     .buttonStyle(.plain)
                     .disabled(controller.lastResult == nil)
                     .foregroundStyle(controller.lastResult == nil ? .tertiary : .primary)
+                Button(MeetingLanguage.ui(zh: "語音輸入紀錄…", en: "Dictation History…")) {
+                    openWindow(id: DictationHistoryView.windowID)
+                    NSApp.activate()
+                }
+                .buttonStyle(.plain)
             } else {
                 Button(MeetingLanguage.ui(zh: "打開語音輸入", en: "Turn on dictation")) { enabled = true }
                     .buttonStyle(.plain)

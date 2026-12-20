@@ -67,6 +67,16 @@ struct ShiyinApp: App {
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)
 
+        // 隨口的語音輸入紀錄（docs/dictation.md §5）
+        Window("語音輸入紀錄", id: DictationHistoryView.windowID) {
+            DictationHistoryView()
+                .chineseGlyphs()
+                .dockIconWindow()
+        }
+        .defaultSize(width: 560, height: 640)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
+
         MenuBarExtra {
             MenuBarContent()
                 .environment(AppModel.shared)

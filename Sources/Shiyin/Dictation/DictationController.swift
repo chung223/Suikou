@@ -10,6 +10,7 @@ enum DictationSettings {
     static let fixTermsKey = "dictationFixTerms"
     static let voiceEditKey = "dictationVoiceEdit"
     static let appToneKey = "dictationAppTone"
+    static let historyKey = "dictationHistory"
 
     private static var d: UserDefaults { .standard }
 
@@ -27,6 +28,8 @@ enum DictationSettings {
     static var voiceEdit: Bool { d.object(forKey: voiceEditKey) as? Bool ?? true }
     /// 依 App 調潤飾語氣（AppTone）：沒設過就開
     static var appTone: Bool { d.object(forKey: appToneKey) as? Bool ?? true }
+    /// 留語音輸入紀錄（§5，預設開）
+    static var history: Bool { d.object(forKey: historyKey) as? Bool ?? true }
 
     /// 沒設過：能潤飾就開（§5）
     @MainActor static var polish: Bool {
@@ -292,6 +295,7 @@ final class DictationController {
             }
         }
         lastResult = result
+        record(result, heard: raw, kind: .dictation)
         reset()
         if let resultSink {
             resultSink(result)
@@ -319,6 +323,7 @@ final class DictationController {
             return
         }
         lastResult = output
+        record(output, heard: instruction, kind: .edit)
         reset()
         if let resultSink {
             resultSink(output)
@@ -347,6 +352,12 @@ final class DictationController {
         level = 0
         startTask = nil
         bridge.reset()
+    }
+
+    /// 打出去的字記進語音輸入紀錄（設定關掉就不記）
+    private func record(_ text: String, heard: String, kind: DictationHistory.Entry.Kind) {
+        guard DictationSettings.history else { return }
+        DictationHistory.shared.add(text, heard: heard, app: targetApp?.name, kind: kind)
     }
 
     func copyLast() {
