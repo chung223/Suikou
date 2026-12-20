@@ -11,14 +11,22 @@ public static class SettingsPages
 {
     public const string Provider = "provider";
 
-    /// <summary>側欄的四組（組和組之間有分隔線）</summary>
-    public static readonly IReadOnlyList<IReadOnlyList<string>> Groups =
+    /// <summary>側欄的四組（組和組之間有分隔線）；隨口不列「帳號」（頁的代號照留，同 Mac）</summary>
+    public static IReadOnlyList<IReadOnlyList<string>> Groups => GroupsFor(Shiyin.Suikou.Brand.IsSuikou);
+
+    public static IReadOnlyList<IReadOnlyList<string>> GroupsFor(bool suikou) => suikou ? SuikouGroups : ShiyinGroups;
+
+    static readonly IReadOnlyList<IReadOnlyList<string>> ShiyinGroups =
     [
         ["provider", "templates"], ["recording", "dictation", "transcription", "models"], ["speakers", "glossary"], ["general", "ai", "enterprise", "status"],
     ];
+    static readonly IReadOnlyList<IReadOnlyList<string>> SuikouGroups = [.. ShiyinGroups.Select(g => g.Where(id => id != "enterprise").ToList())];
+
+    /// <summary>側欄列出來的頁（搜尋、記住的頁只用這些）</summary>
+    public static bool Listed(string id) => Groups.Any(g => g.Contains(id));
 
     /// <summary>十一頁照側欄的順序（控制通道的 0～10 是這個順序）；隨口的「語音輸入」同 Mac 接在最後（11），原本的編號不變</summary>
-    public static readonly IReadOnlyList<string> All = [.. Groups.SelectMany(g => g).Where(id => id != "dictation"), "dictation"];
+    public static readonly IReadOnlyList<string> All = [.. ShiyinGroups.SelectMany(g => g).Where(id => id != "dictation"), "dictation"];
 
     public static string Title(string id) => id switch
     {
@@ -86,7 +94,7 @@ public static class SettingsPages
     }
 
     /// <summary>搜尋後留下的頁面（照側欄的順序）</summary>
-    public static List<string> Find(string query) => [.. All.Where(id => Matches(id, query))];
+    public static List<string> Find(string query) => [.. All.Where(id => Listed(id) && Matches(id, query))];
 
     /// <summary>
     /// 控制通道、別的地方指定的頁面：代號、0～10（側欄的順序），以及 4.8 以前四頁的代號
@@ -101,7 +109,7 @@ public static class SettingsPages
     }
 
     /// <summary>上次停在哪一頁（R108.5）：存的不是十一頁的代號（沒存過、壞掉）時是整理工具</summary>
-    public static string Stored(AppSettings settings) => settings.String(AppSettings.SettingsPageKey) is { } id && All.Contains(id) ? id : Provider;
+    public static string Stored(AppSettings settings) => settings.String(AppSettings.SettingsPageKey) is { } id && All.Contains(id) && Listed(id) ? id : Provider;
 
     /// <summary>記住這一頁：值真的變了才寫</summary>
     public static void Remember(AppSettings settings, string id)

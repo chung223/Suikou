@@ -20,6 +20,7 @@ public static class Program
     public static int Main(string[] args)
     {
         Shiyin.Localization.L.Rebrand = true;   // 隨口（分支版）：介面上的「拾音」顯示成「隨口」（docs/dictation.md §0）
+        Shiyin.Suikou.Brand.IsSuikou = true;   // 隨口：不推原作者的雲端與帳號
 #if DEBUG
         // 驗證用：啟動時丟出的例外都記下來（%TEMP%\shiyin-exceptions.log），WinUI 在啟動中當掉時只看得到 0xc000027b
         var trace = Path.Combine(Path.GetTempPath(), "shiyin-exceptions.log");
@@ -270,7 +271,7 @@ public sealed class App : Application, Microsoft.UI.Xaml.Markup.IXamlMetadataPro
     /// </summary>
     public void PromptAccountIfNeeded()
     {
-        if (host is null || main is null) return;
+        if (host is null || main is null || Shiyin.Suikou.Brand.IsSuikou) return;   // 隨口：不跳原作者雲端的登入對話框
         var s = host.Settings;
         if (!CloudService.ShouldPromptAccount(s.Flag(AppSettings.OnboardingKey, false), s.Flag(CloudService.AccountPromptShownKey, false),
                 s.Flag(CloudService.AccountPromptCloudKey, false), host.Enterprise.CloudAvailable)) return;

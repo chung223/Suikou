@@ -22,7 +22,9 @@ public static class OtherWindows
     {
         var window = new Window { Title = L.T("歡迎使用拾音") };
         // 帳號那一步一律有（R136.8：拾音雲端還沒開放時雲端那一格停用）
-        OnboardingPage[] pages = [OnboardingPage.Welcome, OnboardingPage.Account, OnboardingPage.Providers, OnboardingPage.Done];
+        // 隨口不放「帳號」那一步：拾音雲端是原作者的服務（同 Mac）
+        OnboardingPage[] pages = Shiyin.Suikou.Brand.IsSuikou ? [OnboardingPage.Welcome, OnboardingPage.Providers, OnboardingPage.Done]
+            : [OnboardingPage.Welcome, OnboardingPage.Account, OnboardingPage.Providers, OnboardingPage.Done];
         var titles = pages.Select(p => p switch
         {
             OnboardingPage.Welcome => L.T("歡迎使用拾音"),

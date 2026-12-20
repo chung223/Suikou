@@ -24,6 +24,12 @@ public static partial class Brand
     /// <summary>點通知時開 app 的網址開頭（官方是 shiyin:）。企業伺服器登入的回呼仍是 shiyin://auth（伺服器那邊登記的），分支版收不到</summary>
     public const string UrlScheme = "suikou";
 
+    /// <summary>
+    /// 執行中的是隨口（同 Mac 的 Brand.isSuikou）：app 啟動時打開，單元測試預設關著，上游的測試照舊。
+    /// 打開時：拾音雲端當作沒開放、第一次引導沒有「帳號」那一步、不跳舊用戶的登入對話框、設定不列「帳號」頁
+    /// </summary>
+    public static bool IsSuikou { get; set; }
+
     /// <summary>不檢查原作者的更新（§0）</summary>
     public static readonly bool CheckUpstreamUpdates = false;
     /// <summary>不送匿名使用統計（§0、§9）：就算建置時帶了統計網址也不送</summary>

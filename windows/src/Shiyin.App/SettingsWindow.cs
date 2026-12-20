@@ -202,7 +202,7 @@ public sealed partial class SettingsWindow : Window
         if (search.Text.Trim().Length > 0 && found.Count == 1) Select(found[0]);
     }
 
-    List<string> ListedPages() => [.. SettingsPages.All.Where(id => items[id].Visibility == Visibility.Visible)];
+    List<string> ListedPages() => [.. SettingsPages.All.Where(id => items.TryGetValue(id, out var item) && item.Visibility == Visibility.Visible)];   // 隨口沒有「帳號」那一項
 
     /// <summary>重畫目前這一頁</summary>
     public void Refresh() => Show();

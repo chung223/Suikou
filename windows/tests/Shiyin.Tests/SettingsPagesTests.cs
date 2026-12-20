@@ -18,15 +18,21 @@ public sealed class SettingsPagesTests
         // 代號、順序、分組照 Mac 的 SettingsPage（Sources/Shiyin/Views/SettingsView.swift）
         // Windows 的 git 取出 .swift 時換行是 CRLF（.gitattributes 只把 .cs 固定成 LF），下面的正規表示式照 LF 寫
         var swift = File.ReadAllText(Repo("Sources", "Shiyin", "Views", "SettingsView.swift")).Replace("\r\n", "\n");
-        // 隨口：Mac 的語音輸入另起一行 case dictation（接在最後）；側欄分組隨口與拾音不同時寫成 Brand.isSuikou ? [隨口] : [拾音]，這裡比拾音那組
+        // 隨口：Mac 的語音輸入另起一行 case dictation（接在最後）；側欄分組隨口與拾音不同時寫成 Brand.isSuikou ? [隨口] : [拾音]，兩組都比
         var body = Regex.Match(swift, @"enum SettingsPage[^{]*\{(.*?)\n\n", RegexOptions.Singleline).Groups[1].Value;
         var cases = Regex.Matches(body, @"^\s*case ([a-z, ]+)$", RegexOptions.Multiline).SelectMany(m => m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries)).ToList();
         Assert.Equal(cases, SettingsPages.All);
         var groups = Regex.Match(swift, @"static let groups: \[\[SettingsPage\]\] = \[(.*?)\][ \t]*(//[^\n]*)?\n", RegexOptions.Singleline).Groups[1].Value;
-        groups = Regex.Replace(groups, @"Brand\.isSuikou \? \[[^\]]*\] : ", "");
-        var macGroups = Regex.Matches(groups, @"\[([^\]]*)\]").Select(m => Regex.Matches(m.Groups[1].Value, @"\.(\w+)").Select(x => x.Groups[1].Value).ToList()).ToList();
+        static List<List<string>> Parse(string groups) =>
+            [.. Regex.Matches(groups, @"\[([^\]]*)\]").Select(m => Regex.Matches(m.Groups[1].Value, @"\.(\w+)").Select(x => x.Groups[1].Value).ToList())];
+        var macGroups = Parse(Regex.Replace(groups, @"Brand\.isSuikou \? \[[^\]]*\] : ", ""));
         Assert.Equal(4, macGroups.Count);
         Assert.Equal(macGroups, SettingsPages.Groups.Select(g => g.ToList()).ToList());
+        Assert.Equal(macGroups, SettingsPages.GroupsFor(false).Select(g => g.ToList()).ToList());
+        var suikouGroups = Parse(Regex.Replace(groups, @"Brand\.isSuikou \? (\[[^\]]*\]) : \[[^\]]*\]", "$1"));
+        Assert.Equal(4, suikouGroups.Count);
+        Assert.DoesNotContain("enterprise", suikouGroups.SelectMany(g => g));
+        Assert.Equal(suikouGroups, SettingsPages.GroupsFor(true).Select(g => g.ToList()).ToList());
         Assert.Contains("static let storageKey = \"settingsPage\"", swift);
         Assert.Equal("settingsPage", AppSettings.SettingsPageKey);
         Assert.Equal(["整理工具", "範本", "錄音", "轉錄", "模型與空間", "說話者", "詞彙表", "一般", "AI 工具", "帳號", "檢查與更新", "語音輸入"],
