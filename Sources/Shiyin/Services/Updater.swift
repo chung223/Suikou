@@ -134,6 +134,7 @@ final class Updater {
 
     /// 啟動 30 秒後檢查一次，之後每小時看看距離上次檢查是否超過 24 小時
     func scheduleAutomaticChecks() {
+        guard !Brand.isSuikou else { return }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(30))
             while let self {
@@ -147,6 +148,7 @@ final class Updater {
     }
 
     func check(userInitiated: Bool) async {
+        guard !Brand.isSuikou else { return }   // 隨口改用 Sparkle（SuikouUpdater），原作者的更新一律不跑
         if case .downloading = state { return }
         if case .installing = state { return }
         do {
@@ -178,6 +180,7 @@ final class Updater {
     // MARK: 安裝
 
     func install(_ manifest: Manifest, model: AppModel) async {
+        guard !Brand.isSuikou else { return }
         // 已經在下載（例如設定頁按了、主視窗的詢問又按一次）就不再下載一次
         if case .downloading = state { return }
         if case .installing = state { return }

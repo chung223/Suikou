@@ -86,8 +86,11 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            // 隨口：不檢查更新（原作者的更新會把隨口換回拾音）
-            if !Brand.isSuikou { Button("檢查更新…") { Task { await model.checkForUpdatesFromMenu() } } }
+            // 隨口用 Sparkle 檢查自己的更新（原作者的更新會把隨口換回拾音，不用）
+            if Brand.isSuikou {
+                Button(SuikouUpdater.menuTitle) { SuikouUpdater.shared.checkForUpdates() }
+                    .disabled(!SuikouUpdater.shared.isEnabled)
+            } else { Button("檢查更新…") { Task { await model.checkForUpdatesFromMenu() } } }
         }
         // 設定是一般視窗（D185），選單列的「設定⋯」、⌘, 自己接
         CommandGroup(replacing: .appSettings) {

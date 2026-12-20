@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DockIcon.install()
         RecordingIsland.shared.install(AppModel.shared)
         DictationController.shared.install()   // 隨口：語音輸入（docs/dictation.md）
+        SuikouUpdater.shared.start()            // 隨口：Sparkle 自動更新
         #if DEBUG
         DebugControl.install()
         #endif

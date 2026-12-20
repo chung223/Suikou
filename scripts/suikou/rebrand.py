@@ -9,10 +9,14 @@
 「拾音雲端」「拾音伺服器」是原作者的服務，照原名顯示，不換。
 用法：rebrand.py <App 路徑> <bundle id>
 """
+import os
 import plistlib
 import re
 import sys
 from pathlib import Path
+
+# Sparkle 更新檔簽章的公鑰（公開的）；私鑰只在發佈用那台 Mac 的鑰匙圈（generate_keys --account suikou）
+SPARKLE_PUBLIC_KEY = "ZurTuvhGSzfKe2570X6JPNFt8HUZcyaqjgWqABgltOk="
 
 app = Path(sys.argv[1])
 bundle_id = sys.argv[2]
@@ -74,6 +78,16 @@ info["SuikouHomeFolder"] = "Suikou"
 info["ATSApplicationFontsPath"] = "Fonts"
 for k in ("ShiyinUpdateURL", "ShiyinUsageURL"):
     info.pop(k, None)
+# 隨口自己的版本與 Sparkle 自動更新（docs/dictation.md §13）
+if os.environ.get("SUIKOU_VERSION"):
+    info["CFBundleShortVersionString"] = os.environ["SUIKOU_VERSION"]
+if os.environ.get("SUIKOU_BUILD"):
+    info["CFBundleVersion"] = os.environ["SUIKOU_BUILD"]
+info["SUFeedURL"] = "https://github.com/chung223/Suikou/releases/latest/download/appcast.xml"
+# 更新檔的 EdDSA 公鑰；私鑰在發佈用那台 Mac 的鑰匙圈（generate_keys --account suikou）
+info["SUPublicEDKey"] = SPARKLE_PUBLIC_KEY
+info["SUEnableAutomaticChecks"] = True
+info["SUVerifyUpdateBeforeExtraction"] = True
 for url_type in info.get("CFBundleURLTypes", []):
     url_type["CFBundleURLSchemes"] = ["suikou" if s == "shiyin" else s for s in url_type.get("CFBundleURLSchemes", [])]
     if "CFBundleURLName" in url_type:

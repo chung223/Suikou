@@ -153,3 +153,13 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
 - **選單列（Windows 系統匣）選單**：上半「語音輸入」（狀態、快捷鍵提示、複製上一次語音輸入），下半「會議」（開始錄音、最近的會議）。
 - **說話的小膠囊**：§7，重新設計成符合上面配色與動畫。
 - 截圖驗收：每個改過的畫面都要淺色、深色、英文介面各一張。
+
+## 13. 自動更新（Mac：Sparkle）
+
+- 原作者的 app 內更新（`Services/Updater.swift`）在隨口一律不跑：它的更新檔是拾音，會把隨口換回去。
+- 隨口用 Sparkle 2（`Dictation/SuikouUpdater.swift`）。版本清單 `appcast.xml` 和 DMG 放在 `chung223/Suikou` 的 GitHub Releases，App 讀「最新一版」的清單（`SUFeedURL` 由 `scripts/suikou/rebrand.py` 寫入）。
+- 更新檔用 EdDSA 簽名；公鑰寫在 `rebrand.py`，私鑰只在發佈用那台 Mac 的鑰匙圈（`generate_keys --account suikou`）。私鑰弄丟就發不出能自動更新的版本，要另外備份。
+- 版本號在 `scripts/suikou/VERSION`；build 編號是 git 的 commit 數。
+- 發佈：`scripts/suikou/release.sh [--skip-notarize | --publish]`，標籤用 `suikou-v<版本>`（避開拾音原本的 `v<版本>` 標籤）。更新說明寫在 `docs/suikou-releases/<版本>.md`。
+- Windows 版若也發在 `chung223/Suikou`，要跟 Mac 放同一個 Release，或不要設成最新版，不然 Mac 找不到版本清單。
+- 開發版平常不檢查更新；測試時 `defaults write men.chung.suikou suikouFeedURL <本機清單網址>`，再用 `shiyinctl suikouupdate` 觸發（2026-12-20 用本機假 0.1.1 走完下載、驗證、安裝、重新打開）。

@@ -56,8 +56,8 @@ struct AdvancedSettings: View {
             case .status:
                 // app 內更新（R10.6）
                 if Brand.isSuikou {
-                    // 隨口：只顯示版本，不檢查更新（原作者的更新會把隨口換回拾音）
-                    Section { LabeledContent("目前版本", value: Updater.currentVersion) }
+                    // 隨口：用 Sparkle 檢查自己的更新（原作者的更新會把隨口換回拾音）
+                    SuikouUpdateSection()
                 } else {
                 Section("更新") {
                     LabeledContent("目前版本", value: Updater.currentVersion)

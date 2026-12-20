@@ -24,6 +24,11 @@ if [ -n "$CONFIG_ARG" ] && [ "$INSTALL" = 1 ]; then echo "--debug 不能和 --in
 unset SHIYIN_UPDATE_URL SHIYIN_USAGE_URL SHIYIN_DEVELOPER_ID SHIYIN_ICLOUD
 SHIYIN_SCRATCH="$SCRATCH" "$ROOT/scripts/build-app.sh" $CONFIG_ARG
 
+CONFIG_NAME=$([ -n "$CONFIG_ARG" ] && echo debug || echo release)
+BIN_DIR="$(swift build -c "$CONFIG_NAME" --arch arm64 --disable-keychain --scratch-path "$SCRATCH" --show-bin-path)"
+# 隨口自己的版本號（scripts/suikou/VERSION）；build 編號用 git 的 commit 數，一定遞增，Sparkle 靠它判斷新舊
+export SUIKOU_VERSION="$(tr -d '[:space:]' < "$ROOT/scripts/suikou/VERSION")"
+export SUIKOU_BUILD="$(git -C "$ROOT" rev-list --count HEAD)"
 SRC="$SCRATCH/app/Shiyin.app"
 APP="$SCRATCH/app/Suikou.app"
 # 先結束從這個路徑啟動的隨口（同 build-app.sh 的理由：LaunchServices 會把重建的 bundle 當成另一個 app）
@@ -54,6 +59,11 @@ SHADER_TMP="$(mktemp -d)"
 xcrun metal -c -target air64-apple-macos26.0 "$ROOT/scripts/suikou/shaders/BorderBeam.metal" -o "$SHADER_TMP/BorderBeam.air"
 xcrun metallib "$SHADER_TMP/BorderBeam.air" -o "$APP/Contents/Resources/SuikouBeam.metallib"
 rm -rf "$SHADER_TMP"
+# Sparkle（隨口的自動更新，docs/dictation.md §13）：動態 framework，裡面有 Autoupdate、Updater.app、XPC 服務；ditto 保留符號連結
+ditto "$BIN_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+printf '\n\n---- Sparkle 2 · https://sparkle-project.org ----\n\n' >> "$APP/Contents/Resources/ThirdPartyLicenses.txt"
+cat "$SCRATCH/checkouts/Sparkle/LICENSE" >> "$APP/Contents/Resources/ThirdPartyLicenses.txt" 2>/dev/null \
+  || find "$SCRATCH/artifacts" -path '*Sparkle*' -name LICENSE -print -quit | xargs cat >> "$APP/Contents/Resources/ThirdPartyLicenses.txt"
 xattr -cr "$APP"
 
 # 重新簽章：有信任的自簽憑證（Suikou Self-Signed）就用，不然 ad-hoc，designated requirement 只看 bundle id

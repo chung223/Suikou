@@ -7,6 +7,8 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.7.0"),
+        // 隨口的自動更新（docs/dictation.md §13）；scripts/suikou/build.sh 把 Sparkle.framework 放進 app
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0"),
     ],
     targets: [
         // whisper.cpp 官方 XCFramework（design §6.2）。版本固定，更新時要一併更新 checksum
@@ -30,6 +32,7 @@ let package = Package(
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 "whisper",
                 "QwenShim",
+                .product(name: "Sparkle", package: "Sparkle"),
             ],
             path: "Sources/Shiyin",
             swiftSettings: [.swiftLanguageMode(.v5)],

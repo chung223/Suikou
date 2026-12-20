@@ -24,7 +24,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: String(localized: "一般")
         case .ai: String(localized: "AI 工具")
         case .enterprise: String(localized: "帳號")
-        case .status: Brand.isSuikou ? MeetingLanguage.ui(zh: "版本與環境", en: "Version & Environment") : String(localized: "檢查與更新")
+        case .status: String(localized: "檢查與更新")
         case .dictation: MeetingLanguage.ui(zh: "語音輸入", en: "Dictation")
         }
     }

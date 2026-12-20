@@ -123,8 +123,8 @@ struct GuideView: View {
                 // 詞彙表放在側欄（design §103、R129.3）
                 GuideBullet(String(localized: "詞彙表在主視窗側欄的「詞彙」：加入系統名、產品名、人名的正確寫法，這對專有名詞的正確率影響很大。在上面的框打字就能找，沒有的詞按 Return 加入（可以一次貼上好幾個）；點一下選、⌘ 或 ⇧ 點選好幾個一起加到群組或刪除，雙擊直接改；匯入匯出在右上角的「⋯」。轉錄時會先放跟這場會議有關的詞。設定的「詞彙表」頁有「打開詞彙表」。"))
                 if Brand.isSuikou {
-                    GuideBullet(MeetingLanguage.ui(zh: "「版本與環境」：目前的版本、環境檢查；錄音和模型佔用的空間在「模型與空間」。",
-                                                   en: "Version & Environment: the current version and environment check. Space used by recordings and models is under Models & Storage."))
+                    GuideBullet(MeetingLanguage.ui(zh: "「檢查與更新」：檢查更新（有新版時隨口會詢問，同意後自動下載、驗證並重新打開；也可以從「隨口」選單選「檢查更新…」）、環境檢查；錄音和模型佔用的空間在「模型與空間」。",
+                                                   en: "Status & Updates: check for updates (when a new version is out, Suikou asks first, then downloads, verifies and relaunches; also in the Suikou menu → Check for Updates…) and the environment check. Space used by recordings and models is under Models & Storage."))
                 } else {
                     GuideBullet(String(localized: "「檢查與更新」：檢查更新（有新版時拾音會詢問，同意後自動下載、驗證並重新打開；也可以從「拾音」選單選「檢查更新…」）、環境檢查；錄音和模型佔用的空間在「模型與空間」。"))
                 }
