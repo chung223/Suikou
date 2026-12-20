@@ -140,7 +140,7 @@ public sealed partial class SettingsWindow : Window
         "provider" => ("\uE8BD", 0x7B49C9, 0xA585E8),        // Message（同引導的「整理成紀錄」）；Mac sparkles、紫
         "templates" => ("\uE8A5", 0xC0650E, 0xF5A04D),       // Document；doc.text.fill、橘
         "recording" => ("\uE720", 0xD13438, 0xF06A6A),       // Microphone；mic.fill、紅
-        "dictation" => ("\uE765", 0xA9735C, 0xC68E76),       // KeyboardClassic；keyboard.fill、陶土（隨口的語音輸入）
+        "dictation" => ("\uE765", Shiyin.Suikou.SuikouPalette.ClayLight, Shiyin.Suikou.SuikouPalette.ClayDark),       // KeyboardClassic；keyboard.fill、陶土（隨口的語音輸入）
         "transcription" => ("\uE9D9", 0x1F6FD8, 0x5C9BF5),   // Diagnostic（波形）；waveform、藍
         "models" => ("\uEDA2", 0x6E7079, 0xA3A5AD),          // HardDrive；internaldrive.fill、灰
         "speakers" => ("\uE716", 0x0E8A8F, 0x3CC4C9),        // People；person.2.fill、青

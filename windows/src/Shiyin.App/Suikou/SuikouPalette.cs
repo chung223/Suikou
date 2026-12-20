@@ -18,7 +18,8 @@ public static class SuikouPalette
     public const uint PanelLight = 0xFBF9F6, PanelDark = 0x272B2F;         // 面板（說話的小膠囊）
     public const uint InkLight = 0x2E2C2A, InkDark = 0xECE8E2;             // 主文字
     public const uint InkSoftLight = 0x6F6A64, InkSoftDark = 0xA39D95;     // 次文字
-    public const uint ClayLight = 0xA9735C, ClayDark = 0xC68E76;           // 主色（陶土）：按鈕、選取、取代青瓷綠
+    // 主色（陶土）：按鈕、選取、取代青瓷綠。淺色 2026-12-20 從 #A9735C 調深（使用者同意，同 Mac）：按鈕白字 3.97 → 5.21:1
+    public const uint ClayLight = 0x965F49, ClayDark = 0xC68E76;
     public const uint EmberLight = 0xB85C48, EmberDark = 0xD2765F;         // 錄音中、聆聽中（陶土紅）；失敗、錯誤照舊系統紅
     public const uint HairlineLight = 0xE4DED5, HairlineDark = 0x363B40;   // 細框線
 
@@ -26,15 +27,16 @@ public static class SuikouPalette
 
     /// <summary>
     /// WinUI 的強調色七階（同 Ui.ApplyAccent）：淺色主題的按鈕用 Dark1、強調色的字用 Dark2；深色主題的按鈕用 Light2、字用 Light3。
-    /// 字的那兩階要在底色、側欄上讀得清楚：Dark2 #845947 在米灰紙上 5.3:1、在側欄上 4.9:1；Light3 #D6AA96 在夜霧灰側欄上 7.0:1
+    /// 字的那兩階要在底色、側欄上讀得清楚：Dark2 #7E4F3C 在米灰紙上 6.1:1、側欄上 5.6:1、側欄選到的那一列 4.9:1；
+    /// Light3 #D6AA96 在夜霧灰側欄上 7.0:1。深色主題的按鈕是黑字，配 Light2 #C68E76 7.5:1
     /// </summary>
     public static readonly (string Key, uint Rgb)[] Accent =
     [
         ("SystemAccentColor", ClayLight),
         ("SystemAccentColorDark1", ClayLight),
-        ("SystemAccentColorDark2", 0x845947),
-        ("SystemAccentColorDark3", 0x6E4A3B),
-        ("SystemAccentColorLight1", 0xB88069),
+        ("SystemAccentColorDark2", 0x7E4F3C),
+        ("SystemAccentColorDark3", 0x673F30),
+        ("SystemAccentColorLight1", 0xAE765F),
         ("SystemAccentColorLight2", ClayDark),
         ("SystemAccentColorLight3", 0xD6AA96),
     ];
