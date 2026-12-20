@@ -90,6 +90,10 @@ struct DictationCapsule: View {
                 .padding(.vertical, 10)
                 .background(Capsule().fill(SuikouPalette.panel))
                 .overlay(Capsule().strokeBorder(SuikouPalette.hairline, lineWidth: 1))
+                // 聽的時候一道慢慢繞圈的陶土色細光；其他時候停住、不畫（active=false 會暫停計時）
+                .borderBeam(shape: .capsule, style: .small, active: controller.phase == .listening,
+                            colors: BeamPalette.single(SuikouPalette.clay), intensity: 0.55,
+                            timing: BeamTiming(rotateDuration: 4.5, lineDuration: 3, fade: 0.8))
                 .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
                 .animation(.easeInOut(duration: 0.35), value: controller.phase)
         }

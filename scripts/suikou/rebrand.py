@@ -121,9 +121,9 @@ for lproj in sorted(res.glob("*.lproj")):
 # 3. 「關於」視窗的授權那一行
 repo = "https://github.com/juinwei7/Shiyin"
 ABOUT = {
-    "zh-Hant": f"隨口是以<a href=\"{repo}\">拾音（Shiyin）</a>為基礎修改的版本，以 <a href=\"{repo}/blob/main/LICENSE\">GNU AGPL-3.0</a> 授權，不提供任何保證。",
-    "zh-Hans": f"随口是以<a href=\"{repo}\">拾音（Shiyin）</a>为基础修改的版本，以 <a href=\"{repo}/blob/main/LICENSE\">GNU AGPL-3.0</a> 授权，不提供任何保证。",
-    "en": f"Suikou is a modified version of <a href=\"{repo}\">Shiyin</a>, released under the <a href=\"{repo}/blob/main/LICENSE\">GNU AGPL-3.0</a> with no warranty.",
+    "zh-Hant": f"隨口是以<a href=\"{repo}\">拾音（Shiyin）</a>為基礎修改的版本，以 <a href=\"{repo}/blob/main/LICENSE\">GNU AGPL-3.0</a> 授權，不提供任何保證。說話膠囊的邊框光改自 <a href=\"https://github.com/ismnoiet/border-beam-ios\">BorderBeam</a>（ismnoiet，MIT 授權）。",
+    "zh-Hans": f"随口是以<a href=\"{repo}\">拾音（Shiyin）</a>为基础修改的版本，以 <a href=\"{repo}/blob/main/LICENSE\">GNU AGPL-3.0</a> 授权，不提供任何保证。说话胶囊的边框光改自 <a href=\"https://github.com/ismnoiet/border-beam-ios\">BorderBeam</a>（ismnoiet，MIT 授权）。",
+    "en": f"Suikou is a modified version of <a href=\"{repo}\">Shiyin</a>, released under the <a href=\"{repo}/blob/main/LICENSE\">GNU AGPL-3.0</a> with no warranty. The dictation capsule's border light is adapted from <a href=\"https://github.com/ismnoiet/border-beam-ios\">BorderBeam</a> by ismnoiet (MIT).",
 }
 P = re.compile(r'(<p style="[^"]*">)(.*?)(</p>)', re.S)
 for lang, line in ABOUT.items():

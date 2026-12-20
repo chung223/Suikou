@@ -40,6 +40,11 @@ mv "$APP/Contents/MacOS/Shiyin" "$APP/Contents/MacOS/Suikou"
 if [ -f "$ROOT/Resources/Suikou/AppIcon.icns" ]; then
   cp "$ROOT/Resources/Suikou/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 fi
+# 隨口膠囊邊框光的著色器（BorderBeam，見 Sources/Shiyin/Vendor/BorderBeam）：用 xcrun 編（不能加 -sdk macosx，加了會找不到 Metal 工具鏈）
+SHADER_TMP="$(mktemp -d)"
+xcrun metal -c -target air64-apple-macos26.0 "$ROOT/scripts/suikou/shaders/BorderBeam.metal" -o "$SHADER_TMP/BorderBeam.air"
+xcrun metallib "$SHADER_TMP/BorderBeam.air" -o "$APP/Contents/Resources/SuikouBeam.metallib"
+rm -rf "$SHADER_TMP"
 xattr -cr "$APP"
 
 # 重新簽章：有信任的自簽憑證（Suikou Self-Signed）就用，不然 ad-hoc，designated requirement 只看 bundle id
