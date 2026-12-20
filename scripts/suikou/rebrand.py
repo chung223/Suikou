@@ -70,6 +70,8 @@ info["CFBundleName"] = "Suikou"
 info["CFBundleDisplayName"] = "Suikou"
 info["CFBundleExecutable"] = "Suikou"
 info["SuikouHomeFolder"] = "Suikou"
+# 隨口自帶的字體（標題用 jf open 粉圓，docs/dictation.md §12），放在 Contents/Resources/Fonts
+info["ATSApplicationFontsPath"] = "Fonts"
 for k in ("ShiyinUpdateURL", "ShiyinUsageURL"):
     info.pop(k, None)
 for url_type in info.get("CFBundleURLTypes", []):

@@ -91,7 +91,11 @@ extension NSColor {
 extension Font {
     /// 會議標題、會議紀錄段落標題：宋體，讓紀錄讀起來像一份文件。簡體介面用宋體-簡（design §48.2）
     static func songti(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .custom(MeetingLanguage.simplifiedInterface ? "Songti SC" : "Songti TC", size: size).weight(weight)  // l10n-skip
+        // 隨口：繁中、英文介面的標題改用 App 自帶的 jf open 粉圓（docs/dictation.md §12）；簡中介面、沒帶到字體時照舊用宋體
+        if !MeetingLanguage.simplifiedInterface, NSFont(name: "jf-openhuninn-2.1", size: size) != nil {
+            return .custom("jf-openhuninn-2.1", size: size)  // l10n-skip
+        }
+        return .custom(MeetingLanguage.simplifiedInterface ? "Songti SC" : "Songti TC", size: size).weight(weight)  // l10n-skip
     }
 }
 
