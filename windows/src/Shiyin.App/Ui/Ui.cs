@@ -36,11 +36,16 @@ public static class Ui
         HighContrast ? SystemBrush(contrast) : new(Hex(dark ? darkColor : light));
 
     /// <summary>青瓷綠：主要的動作、完成、目前的段落。對比主題時是反白的顏色（同 WinUI 的強調色在對比主題的做法）</summary>
-    public static SolidColorBrush Celadon => Brush(0x2D6A5D, 0x6DB2A1, Windows.UI.ViewManagement.UIElementType.Highlight);
+    public static SolidColorBrush Celadon => Shiyin.Suikou.Brand.IsSuikou   // 隨口：主色換成陶土（docs/dictation.md §12），名字不改
+        ? Brush(Shiyin.Suikou.SuikouPalette.ClayLight, Shiyin.Suikou.SuikouPalette.ClayDark, Windows.UI.ViewManagement.UIElementType.Highlight)
+        : Brush(0x2D6A5D, 0x6DB2A1, Windows.UI.ViewManagement.UIElementType.Highlight);
     /// <summary>琥珀：低信心、待確認、進行中。對比主題時是文字的顏色（靠圖形、文字分辨，不靠顏色）</summary>
     public static SolidColorBrush Signal => Brush(0xB97F06, 0xE2AD3B, Windows.UI.ViewManagement.UIElementType.WindowText);
     /// <summary>紅：失敗、刪除、錄音中。對比主題時是文字的顏色</summary>
     public static SolidColorBrush Danger => Brush(0xC0392B, 0xEE8E8E, Windows.UI.ViewManagement.UIElementType.WindowText);
+    /// <summary>錄音中的紅點、清單的「錄音中」：拾音原版同 Danger；隨口用陶土紅，失敗、錯誤照舊 Danger，才分得出「在錄」和「壞了」（docs/dictation.md §12）</summary>
+    public static SolidColorBrush Recording => Shiyin.Suikou.Brand.IsSuikou
+        ? Brush(Shiyin.Suikou.SuikouPalette.EmberLight, Shiyin.Suikou.SuikouPalette.EmberDark, Windows.UI.ViewManagement.UIElementType.WindowText) : Danger;
     public static Brush Primary => HighContrast ? SystemBrush(Windows.UI.ViewManagement.UIElementType.WindowText) : Resource("TextFillColorPrimaryBrush", 0x1A, 0x1A, 0x1A, 0xFF, 0xFF, 0xFF);
     public static Brush Secondary => HighContrast ? SystemBrush(Windows.UI.ViewManagement.UIElementType.WindowText) : Resource("TextFillColorSecondaryBrush", 0x5F, 0x5F, 0x5F, 0xC5, 0xC5, 0xC5);
     public static Brush Tertiary => HighContrast ? SystemBrush(Windows.UI.ViewManagement.UIElementType.WindowText) : Resource("TextFillColorTertiaryBrush", 0x8A, 0x8A, 0x8A, 0x9A, 0x9A, 0x9A);
@@ -57,7 +62,7 @@ public static class Ui
     /// <summary>強調色的填色（「我」的外圈）</summary>
     public static Brush AccentFill => HighContrast ? SystemBrush(Windows.UI.ViewManagement.UIElementType.Highlight) : Resource("AccentFillColorDefaultBrush", 0x2D, 0x6A, 0x5D, 0x6D, 0xB2, 0xA1);
     /// <summary>畫在青瓷綠實心上面的字、打勾：內容的底色（淺色白、深色 #202020，同 Mac 鏤空的 checkmark.circle.fill）；對比主題時是反白的字的顏色</summary>
-    public static Brush OnCeladon => HighContrast ? SystemBrush(Windows.UI.ViewManagement.UIElementType.HighlightText) : new SolidColorBrush(dark ? Hex(0x202020) : Hex(0xFFFFFF));
+    public static Brush OnCeladon => HighContrast ? SystemBrush(Windows.UI.ViewManagement.UIElementType.HighlightText) : new SolidColorBrush(dark ? Hex(DarkSurface) : Hex(LightSurface));
 
     /// <summary>系統色（對比主題的那幾個顏色；UISettings 跟 GetSysColor 同一份）</summary>
     public static Color SystemColor(Windows.UI.ViewManagement.UIElementType type)
@@ -178,21 +183,27 @@ public static class Ui
         }
         return new SolidColorBrush(dark ? Color.FromArgb(255, dr, dg, db) : Color.FromArgb(255, lr, lg, lb));
     }
-    public static Color CeladonColor => Hex(0x2D6A5D);
+    public static Color CeladonColor => Hex(Shiyin.Suikou.Brand.IsSuikou ? Shiyin.Suikou.SuikouPalette.ClayLight : 0x2D6A5D);   // 隨口：陶土
     public static Color SignalColor => Hex(0xB97F06);
 
     /// <summary>
     /// 視窗的底色：淺色白、深色 #202020（Windows 11 的 SolidBackgroundFillColorBase）。WinUI 的視窗沒設底色時深色模式是純黑
     ///（2026-10-21 朋友的電腦上看到）。每個視窗的最外層都要設，跟著深淺色換
     /// </summary>
-    public static T WindowBackground<T>(T root) where T : FrameworkElement => Surface(InterfaceLanguage(root), 0xFFFFFF, 0x202020);
+    public static T WindowBackground<T>(T root) where T : FrameworkElement => Surface(InterfaceLanguage(root), LightSurface, DarkSurface);
+    // 隨口：米灰紙、夜霧灰（docs/dictation.md §12）
+    static uint LightSurface => Shiyin.Suikou.Brand.IsSuikou ? Shiyin.Suikou.SuikouPalette.PaperLight : 0xFFFFFF;
+    static uint DarkSurface => Shiyin.Suikou.Brand.IsSuikou ? Shiyin.Suikou.SuikouPalette.PaperDark : 0x202020;
 
     /// <summary>主視窗的側欄：淺色 #F7F7F7、深色 #2B2B2B，跟內容區分得出來（同 Mac 的側欄）</summary>
-    public static T SidebarBackground<T>(T root) where T : FrameworkElement => Surface(root, 0xF7F7F7, 0x2B2B2B);
+    public static T SidebarBackground<T>(T root) where T : FrameworkElement => Surface(root, LightSidebar, DarkSidebar);
+    // 隨口：側欄比底色深一階（淺色）、亮一階（深色），同 Mac
+    static uint LightSidebar => Shiyin.Suikou.Brand.IsSuikou ? Shiyin.Suikou.SuikouPalette.SidebarLight : 0xF7F7F7;
+    static uint DarkSidebar => Shiyin.Suikou.Brand.IsSuikou ? Shiyin.Suikou.SuikouPalette.SidebarDark : 0x2B2B2B;
 
     /// <summary>側欄的底色（建好之後會重建的小元件用，例如資料夾齒輪的小圓）：對比主題時是系統的視窗底色</summary>
     public static SolidColorBrush SidebarColor =>
-        HighContrast ? SystemBrush(Windows.UI.ViewManagement.UIElementType.Window) : new(Hex(dark ? 0x2B2B2Bu : 0xF7F7F7u));
+        HighContrast ? SystemBrush(Windows.UI.ViewManagement.UIElementType.Window) : new(Hex(dark ? DarkSidebar : LightSidebar));
 
     static readonly Windows.UI.ViewManagement.AccessibilitySettings Accessibility = new();
     /// <summary>要一直留著同一個實例，ColorValuesChanged 才會一直收到</summary>
@@ -252,6 +263,11 @@ public static class Ui
     /// </summary>
     public static void ApplyAccent(ResourceDictionary resources)
     {
+        if (Shiyin.Suikou.Brand.IsSuikou)   // 隨口：陶土（docs/dictation.md §12）
+        {
+            foreach (var (key, rgb) in Shiyin.Suikou.SuikouPalette.Accent) resources[key] = Hex(rgb);
+            return;
+        }
         resources["SystemAccentColor"] = Hex(0x2D6A5D);
         resources["SystemAccentColorDark1"] = Hex(0x2D6A5D);
         resources["SystemAccentColorDark2"] = Hex(0x245549);

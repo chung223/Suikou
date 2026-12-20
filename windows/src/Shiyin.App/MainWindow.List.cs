@@ -355,7 +355,8 @@ public sealed partial class MainWindow
             if (Ui.HighContrast) view.Status.ClearValue(TextBlock.ForegroundProperty);
             else view.Status.Foreground = status switch
             {
-                MeetingStatus.Recording or MeetingStatus.Failed => Ui.Danger,
+                MeetingStatus.Recording => Ui.Recording,   // 隨口：錄音中是陶土紅、失敗照舊紅（docs/dictation.md §12）
+                MeetingStatus.Failed => Ui.Danger,
                 MeetingStatus.Queued or MeetingStatus.Transcribing or MeetingStatus.Summarizing or MeetingStatus.Review => Ui.Signal,
                 _ => Ui.Secondary,
             };

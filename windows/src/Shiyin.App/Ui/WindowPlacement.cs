@@ -46,7 +46,11 @@ public static partial class WindowPlacement
     /// 標題列跟著 Windows 的淺色、深色模式（R26.3）。沒設時標題列的顏色不一定跟內容一致：
     /// 2026-10-21 在虛擬機看到深色模式下主視窗的內容是深色、標題列還是淺色
     /// </summary>
-    public static void FollowTheme(Window window) => window.AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
+    public static void FollowTheme(Window window)
+    {
+        window.AppWindow.TitleBar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
+        Shiyin.Suikou.SuikouPalette.FollowTitleBar(window);   // 隨口：標題列同視窗底色（docs/dictation.md §12）
+    }
 
     /// <summary>這個視窗所在螢幕的縮放（100% 是 1）</summary>
     public static double Scale(Window window)

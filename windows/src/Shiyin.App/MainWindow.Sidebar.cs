@@ -505,7 +505,7 @@ public sealed partial class MainWindow
         text.VerticalAlignment = VerticalAlignment.Center;
         var dot = new Ellipse
         {
-            Width = 7, Height = 7, Fill = Ui.Danger, Visibility = Visibility.Collapsed,
+            Width = 7, Height = 7, Fill = Ui.Recording, Visibility = Visibility.Collapsed,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
         var more = RowMore.Button(menu => FillRowMenu(menu, id, single: true));
@@ -582,7 +582,7 @@ public sealed partial class MainWindow
         peek.Status.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         // 對比主題：跟著列的前景色（選到、滑過時是反白的字），不用自己的顏色
         if (Ui.HighContrast) peek.Status.ClearValue(TextBlock.ForegroundProperty);
-        else peek.Status.Foreground = status is MeetingStatus.Recording or MeetingStatus.Failed ? Ui.Danger : Ui.Signal;
+        else peek.Status.Foreground = status is MeetingStatus.Recording ? Ui.Recording : status is MeetingStatus.Failed ? Ui.Danger : Ui.Signal;
         var title = peek.Title.Text;
         AutomationProperties.SetName(peek.Item, note.Length > 0 ? string.Join(MeetingLanguages.Ui("，", ", "), title, note) : title);
     }

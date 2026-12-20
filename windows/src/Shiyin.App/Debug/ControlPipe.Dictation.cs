@@ -17,10 +17,39 @@ namespace Shiyin.App.Debug;
 /// </summary>
 public static partial class ControlPipe
 {
+    /// <summary>
+    /// snapxaml main|settings|island &lt;輸出.png&gt;：視窗的內容自己畫成圖（RenderTargetBitmap，標題列不在裡面）。
+    /// 遠端桌面斷線時 PrintWindow 截到的內容是一片白，這個還畫得出來（隨口外觀的截圖驗收，docs/dictation.md §12）
+    /// </summary>
+    static JsonNode SnapXaml(string which, string path)
+    {
+        var app = (App)Microsoft.UI.Xaml.Application.Current;
+        Microsoft.UI.Xaml.Window? window = which switch { "main" => app.Main, "settings" => app.Settings, "island" => app.Island, _ => null };
+        if (window?.Content is not Microsoft.UI.Xaml.UIElement content) return new JsonObject { ["error"] = $"no {which} window" };
+        return Later(async () =>
+        {
+            var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+            await bitmap.RenderAsync(content);
+            var pixels = await bitmap.GetPixelsAsync();
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+            encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+                (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(pixels));
+            await encoder.FlushAsync();
+            var bytes = new byte[stream.Size];
+            using var reader = new Windows.Storage.Streams.DataReader(stream.GetInputStreamAt(0));
+            await reader.LoadAsync((uint)stream.Size);
+            reader.ReadBytes(bytes);
+            await File.WriteAllBytesAsync(path, bytes);
+            return (JsonNode)new JsonObject { ["width"] = bitmap.PixelWidth, ["height"] = bitmap.PixelHeight };
+        });
+    }
+
     static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     static JsonNode? Dictation(AppHost host, string[] args)
     {
+        if (args is ["snapxaml", var snapWhich, var snapPath]) return SnapXaml(snapWhich, snapPath);
         if (args.FirstOrDefault() is not ("dictate" or "dictatefile" or "dictatestate" or "dictateset")) return null;
         if (DictationHost.Current is not { } dictation) return new JsonObject { ["error"] = "dictation not started" };
         var service = dictation.Service;

@@ -304,7 +304,7 @@ public sealed partial class IslandWindow : Window
     {
         clock = null;
         // 定時停止的倒數（R110.3）用碼錶的圖示，會議 app 的提醒用麥克風
-        var row = Ui.Row(8, new FontIcon { Glyph = Prompt is { Prompt: null } ? "\uE916" : "\uE720", FontSize = 14, Foreground = Brush(0x6DB2A1) });
+        var row = Ui.Row(8, new FontIcon { Glyph = Prompt is { Prompt: null } ? "\uE916" : "\uE720", FontSize = 14, Foreground = Brush(CeladonOnBlack) });
         row.Height = 30;
         return row;
     }
@@ -314,7 +314,7 @@ public sealed partial class IslandWindow : Window
     {
         FrameworkElement dot = host.Recorder.IsPaused
             ? new FontIcon { Glyph = "\uE769", FontSize = 10, Foreground = new SolidColorBrush(Color.FromArgb(204, 255, 255, 255)) }
-            : new Ellipse { Width = 8, Height = 8, Fill = HintKey is not null ? Brush(0xE2AD3B) : Brush(0xFF453A) };
+            : new Ellipse { Width = 8, Height = 8, Fill = HintKey is not null ? Brush(0xE2AD3B) : Brush(RecordingOnBlack) };
         dot.VerticalAlignment = VerticalAlignment.Center;
         return dot;
     }
@@ -331,7 +331,7 @@ public sealed partial class IslandWindow : Window
     {
         var recorder = host.Recorder;
         var column = Ui.Column(12);
-        var colors = ((Brush)new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)), (Brush)Brush(0x6DB2A1), (Brush)Brush(0xE2AD3B));
+        var colors = ((Brush)new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)), (Brush)Brush(CeladonOnBlack), (Brush)Brush(0xE2AD3B));
         var meters = Ui.Row(14);
         if (recorder.HasMic) meters.Children.Add(MicMeter(recorder, colors));
         if (recorder.HasSystem) meters.Children.Add(Meter("\uE767", () => recorder.SystemLevel, colors, L.T("電腦聲音")));
@@ -472,8 +472,8 @@ public sealed partial class IslandWindow : Window
             CornerRadius = new CornerRadius(14), Padding = new Thickness(11, 5, 11, 6), BorderThickness = new Thickness(0),
             Background = role switch
             {
-                Role.Primary => Brush(0x2D6A5D),
-                Role.Destructive => Brush(0xBF3333),
+                Role.Primary => Brush(Shiyin.Suikou.Brand.IsSuikou ? Shiyin.Suikou.SuikouPalette.ClayLight : 0x2D6A5D),
+                Role.Destructive => Brush(Shiyin.Suikou.Brand.IsSuikou ? Shiyin.Suikou.SuikouPalette.EmberLight : 0xBF3333),
                 _ => new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)),
             },
         };
@@ -489,6 +489,10 @@ public sealed partial class IslandWindow : Window
     };
 
     static SolidColorBrush Secondary => new(Color.FromArgb(178, 255, 255, 255));
+
+    // 隨口：黑底上的主色、錄音中的紅點換成陶土、陶土紅（docs/dictation.md §12）
+    static uint CeladonOnBlack => Shiyin.Suikou.Brand.IsSuikou ? Shiyin.Suikou.SuikouPalette.ClayDark : 0x6DB2A1;
+    static uint RecordingOnBlack => Shiyin.Suikou.Brand.IsSuikou ? Shiyin.Suikou.SuikouPalette.EmberDark : 0xFF453A;
 
     static SolidColorBrush Brush(uint rgb) => new(Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
 

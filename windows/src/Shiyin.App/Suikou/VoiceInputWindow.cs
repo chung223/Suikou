@@ -56,16 +56,16 @@ public sealed partial class VoiceInputWindow : Window
         Closed += (_, _) => timer.Stop();
     }
 
-    // MARK: 顏色（§12 暫定）
+    // MARK: 顏色（§12，SuikouPalette）
 
     static bool Dark => Ui.IsDark;
     static Color C(uint rgb) => Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-    static SolidColorBrush Panel => new(C(Dark ? 0x272B2Fu : 0xFBF9F6u));
+    static SolidColorBrush Panel => new(C(Dark ? SuikouPalette.PanelDark : SuikouPalette.PanelLight));
     static SolidColorBrush Stroke => new(C(Dark ? 0x3A3F44u : 0xE6E0D8u));
-    static SolidColorBrush Ink => new(C(Dark ? 0xECE8E2u : 0x2E2C2Au));
-    static SolidColorBrush Muted => new(C(Dark ? 0xA39D95u : 0x6F6A64u));
-    static SolidColorBrush Accent => new(C(Dark ? 0xC68E76u : 0xA9735Cu));
-    static SolidColorBrush RecordingDot => new(C(Dark ? 0xD2765Fu : 0xB85C48u));
+    static SolidColorBrush Ink => new(C(Dark ? SuikouPalette.InkDark : SuikouPalette.InkLight));
+    static SolidColorBrush Muted => new(C(Dark ? SuikouPalette.InkSoftDark : SuikouPalette.InkSoftLight));
+    static SolidColorBrush Accent => new(C(Dark ? SuikouPalette.ClayDark : SuikouPalette.ClayLight));
+    static SolidColorBrush RecordingDot => new(C(Dark ? SuikouPalette.EmberDark : SuikouPalette.EmberLight));
     static SolidColorBrush TrackColor => new(C(Dark ? 0x3A3F44u : 0xE9E4DDu));
 
     // MARK: 狀態 → 畫面

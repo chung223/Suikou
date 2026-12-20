@@ -1040,6 +1040,7 @@ public sealed class RecordingPanel
             if (host.Controller.BookmarkRecording()) window.ShowNotice(L.F("已標記 %@ 為重點", TimeFormat.String(host.Recorder.Elapsed)));
         }, tooltip: L.T("標記這個時間點（Ctrl+B），整理時會被當成重點"));
         var stop = Ui.Button(L.T("停止並轉錄"), () => host.Recorder.Stop(), accent: true, tooltip: L.T("停止錄音，開始正式轉錄"));
+        Shiyin.Suikou.SuikouPalette.EmberButton(stop);   // 隨口：停止鈕是陶土紅（docs/dictation.md §12）
         // 音量條放中間那欄：視窗不夠寬時截掉音量條，按鈕一直看得到（英文的「Stop & Transcribe」比較寬，原本會被擠出視窗，2026-10-22 介面巡檢）
         meters.HorizontalAlignment = HorizontalAlignment.Left;
         meters.VerticalAlignment = VerticalAlignment.Center;
@@ -1196,7 +1197,7 @@ public sealed class RecordingPanel
     public void Update()
     {
         var r = host.Recorder;
-        dot.Fill = r.IsPaused ? Ui.Secondary : Ui.Danger;
+        dot.Fill = r.IsPaused ? Ui.Secondary : Ui.Recording;
         state.Text = r.IsPaused ? L.T("已暫停") : L.T("錄音中");
         clock.Text = TimeFormat.String(r.ElapsedSeconds);
         clock.Foreground = Ui.Secondary;

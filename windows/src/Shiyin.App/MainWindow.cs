@@ -684,7 +684,7 @@ public sealed partial class MainWindow : Window
         if (recorder.IsRecording)
         {
             // 錄音中：● 經過時間、停止（側邊欄很窄）
-            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 8, Height = 8, Fill = recorder.IsPaused ? Ui.Secondary : Ui.Danger };
+            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 8, Height = 8, Fill = recorder.IsPaused ? Ui.Secondary : Ui.Recording };
             var clock = Ui.Text(TimeFormat.String(recorder.ElapsedSeconds), 14, wrap: false);
             var open = new Button { Content = Ui.Row(6, dot, clock) };
             ToolTipService.SetToolTip(open, recorder.IsPaused ? L.T("已暫停，點一下打開錄音中的會議") : L.T("錄音中，點一下打開這場會議"));

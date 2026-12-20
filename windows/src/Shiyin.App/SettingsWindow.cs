@@ -73,6 +73,7 @@ public sealed partial class SettingsWindow : Window
         ColorIcons();
         nav.SelectedItem = items[current];
         nav.SelectionChanged += (_, e) => { if (e.SelectedItem is NavigationViewItem { Tag: string id }) Select(id); };
+        Shiyin.Suikou.SuikouPalette.PaperContent(nav);   // 隨口：內容區用視窗底色（docs/dictation.md §12）
         // 右邊：標題固定在上面，下面的內容捲動（同 Windows 設定）
         heading.Margin = new Thickness(28, 20, 28, 10);
         var page = new Grid();

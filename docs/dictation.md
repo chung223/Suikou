@@ -152,6 +152,7 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
   - 深色：底 `#1E2124`（夜霧灰）、面板 `#272B2F`、主文字 `#ECE8E2`、次文字 `#A39D95`、強調 `#C68E76`、輔助 `#9DAA9B`
   - 錄音中、聆聽中的紅點改用陶土紅 `#B85C48`（深色 `#D2765F`），不用系統純紅。
   - 2026-12-20 已做（Mac）：視窗底色（`suikouPaper`，掛在每個視窗共用的 `dockIconWindow`）、工具列底色（`suikouToolbarPaper`）、主視窗與設定的側欄 `#ECE7DF`／深色 `#25292D`（`suikouSidebar`）、設定頁內容（`suikouFormPaper`）。錄音中的紅點、停止鈕、清單的「錄音中」用 `Color.recordingDot`（陶土紅）；**失敗、錯誤訊息照舊系統紅**，才分得出「在錄」和「壞了」。拾音原版（`Brand.isSuikou` 為 false）全部照舊。
+  - 2026-12-20 已做（Windows）：同一組顏色放在 `SuikouPalette.cs`，上游的檔案只改「選哪個顏色」那一行。視窗底色（`Ui.WindowBackground`）、標題列同底色（`WindowPlacement.FollowTheme`，系統的白條、深灰條換掉）、主視窗與設定的側欄（`Ui.SidebarBackground`）、設定右邊的內容區（NavigationView 的內容層）、主色青瓷綠換陶土（`Ui.Celadon`、WinUI 的強調色七階，名字不改）。錄音中的紅點、清單與側欄的「錄音中」、「停止並轉錄」按鈕、錄音島的紅點與停止鈕用陶土紅（`Ui.Recording`），失敗、錯誤、刪除照舊 `Ui.Danger`。對比主題（高對比）時照舊用系統色。
 - **圖示**：新做，用 MiniMax 生候選給使用者挑，不手畫。
 - **動畫**：慢、橫向、細緻；音量條是橫向細條；只在聽的時候動，閒著完全不動（省電優先於滑順）。
    - 2026-12-20 已做（Mac）：從 SwiftUI-Motion-Library（MIT）挑四個「有事件才動一次」的效果，抄進 `Sources/Shiyin/Vendor/SwiftUIMotion/Motion.swift`（改了哪裡檔頭有寫）。第一次打開的三張卡片：依序浮上來（StaggeredAppear）、滑鼠移上去輕輕浮起（HoverLift，調成不傾斜、陰影淡）、按下縮一點（Pressable）。小膠囊：出錯的提示（沒麥克風權限、麥克風打不開、沒聽到聲音、潤飾失敗）出現 0.4 秒後左右輕搖一下（Shake，幅度 6 點），一般提示不搖；跟提示同一刻搖會被淡入吃掉，所以要等。背景類、粒子、著色器一律不用（會一直畫）。Windows 要做可照同樣四個時機。
