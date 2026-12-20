@@ -1548,6 +1548,23 @@
         }
       }
     },
+    "先選好文字再按快捷鍵，說「改正式一點」「翻成英文」「縮短一點」，改好直接取代。用 AI 潤飾同一個服務。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select text, press the shortcut and say \"make it more formal\", \"translate to English\" or \"shorten it\". The result replaces the selection. Uses the same AI service as polish."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先选好文字再按快捷键，说“改正式一点”“翻成英文”“缩短一点”，改好直接取代。用 AI 润饰同一个服务。"
+          }
+        }
+      }
+    },
     "內容太大，拾音雲端沒辦法處理": {
       "extractionState": "manual",
       "localizations": {
@@ -3680,6 +3697,40 @@
         }
       }
     },
+    "改寫中…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewriting…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改写中…"
+          }
+        }
+      }
+    },
+    "改寫失敗，原文沒動": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't rewrite it. Your text is unchanged."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改写失败，原文没动"
+          }
+        }
+      }
+    },
     "改用 %@": {
       "extractionState": "manual",
       "localizations": {
@@ -4802,6 +4853,23 @@
         }
       }
     },
+    "潤飾時，在 LINE、Slack 這類聊天 App 保持口語，在郵件寫得正式，在文件用書面語，在終端機和寫程式的 App 保留原樣。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When polishing, keeps chat apps like LINE and Slack casual, makes email formal, uses written style in documents and leaves terminals and code editors as is."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "润饰时，在 LINE、Slack 这类聊天 App 保持口语，在邮件写得正式，在文档用书面语，在终端和写程序的 App 保留原样。"
+          }
+        }
+      }
+    },
     "潤飾要用自己的 API 金鑰（命令列工具太慢）": {
       "extractionState": "manual",
       "localizations": {
@@ -4815,6 +4883,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "润饰要用自己的 API 密钥（命令行工具太慢）"
+          }
+        }
+      }
+    },
+    "照詞彙表修正專有名詞和英文詞": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix names and English words"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照词汇表修正专有名词和英文词"
           }
         }
       }
@@ -5002,6 +5087,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "目前没有网络，连上后会自动再试"
+          }
+        }
+      }
+    },
+    "看 App 調整語氣": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match the tone to the app"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看 App 调整语气"
           }
         }
       }
@@ -5278,6 +5380,23 @@
         }
       }
     },
+    "聽成同音字的詞照「詞彙」頁改回來（例如四件會改成四健會），英文詞改回常見寫法（comit 改成 commit、line 改成 LINE）。在這台電腦上做，不用 AI。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixes words misheard as sound-alikes using your Glossary, and corrects English words (comit → commit, line → LINE). Runs on this PC, no AI needed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "听成同音字的词照“词汇”页改回来（例如四件会改成四健会），英文词改回常见写法（comit 改成 commit、line 改成 LINE）。在这台电脑上做，不用 AI。"
+          }
+        }
+      }
+    },
     "自動加入的條件也會刪掉。": {
       "extractionState": "manual",
       "localizations": {
@@ -5519,6 +5638,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "语音识别模型的下载暂停了，到“模型与空间”继续"
+          }
+        }
+      }
+    },
+    "說要怎麼改選取的字": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say how to change the selection"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说要怎么改选取的字"
           }
         }
       }
@@ -6505,6 +6641,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "遇到问题，可以从设置的“检查与更新”选“反馈问题…”，会附上版本和环境（不含会议内容）。"
+          }
+        }
+      }
+    },
+    "選一段字，用說的改": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit selected text by voice"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选一段字，用说的改"
           }
         }
       }

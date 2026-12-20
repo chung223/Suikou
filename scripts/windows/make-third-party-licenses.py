@@ -190,6 +190,12 @@ def main():
                     texts.append((f"Windows App SDK: {i} {used[i]} {name}", lambda text=text: text))
     groups.append(("Windows App SDK (" + ", ".join(f"{i.removeprefix('Microsoft.WindowsAppSDK.')} {used[i]}" for i in sdk) + ") (Microsoft) https://github.com/microsoft/WindowsAppSDK", texts))
 
+    # 隨口：語音輸入英文詞校正的英文單字表（docs/dictation.md §5，打包在 Assets/Suikou；上游沒有這個檔）
+    scowl = ROOT / "Resources/Suikou/English/LICENSE-SCOWL.txt"
+    if scowl.exists():
+        groups.append(("SCOWL English word list (SCOWL license) http://wordlist.aspell.net/, used by Suikou voice input",
+                       [("SCOWL: LICENSE-SCOWL.txt", lambda: scowl.read_text(encoding="utf-8"))]))
+
     unknown = sorted(i for i in used if i not in claimed and not NOT_SHIPPED.match(i))
     if unknown:
         sys.exit("這些套件還沒列授權從哪裡來，加進 GROUPS：" + ", ".join(f"{i} {used[i]}" for i in unknown))

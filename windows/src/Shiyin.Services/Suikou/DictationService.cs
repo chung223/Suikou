@@ -20,6 +20,17 @@ public interface IDictationOutput
 
 public enum DictationOutputResult { Pasted, CopiedOnly, Failed }
 
+/// <summary>語音輸入要問這台電腦的事（平台實作：Windows 是 Shiyin.Platform.Windows 的 DictationContext，§5）</summary>
+public interface IDictationContext
+{
+    /// <summary>前景程式（看程式調語氣）；認不出來、是隨口自己時回 null</summary>
+    AppTone.Target? Foreground();
+    /// <summary>前景程式目前選取的文字（選一段字、用說的改）；沒選字、讀不到回 null。在背景執行緒呼叫</summary>
+    string? Selection();
+    /// <summary>一個漢字帶聲調的拼音（照詞彙表修專有名詞）；讀不到回 null</summary>
+    string? Reading(string han);
+}
+
 /// <summary>
 /// 隨口的語音輸入（docs/dictation.md §2～§6）：按快捷鍵開始聽 → 放開（或點一下模式再按一下）結束 → 等最後一句定稿 →
 /// AI 潤飾（6 秒內沒好就用原文）→ 貼到游標。不開會議、不存檔，只在記憶體留最後一次的結果。
@@ -28,6 +39,8 @@ public enum DictationOutputResult { Pasted, CopiedOnly, Failed }
 public sealed class DictationService : IDisposable
 {
     public const string EnabledKey = "dictationEnabled", PolishKey = "dictationPolish";
+    /// <summary>照詞彙表修專有名詞和英文詞、選一段字用說的改、看程式調語氣（§5，同 Mac，沒設過都是開）</summary>
+    public const string FixTermsKey = "dictationFixTerms", VoiceEditKey = "dictationVoiceEdit", AppToneKey = "dictationAppTone";
 
     public enum Phase { Idle, Listening, Finishing, Polishing }
 
@@ -44,6 +57,7 @@ public sealed class DictationService : IDisposable
     readonly Func<string, IAudioSource> microphone;
     readonly IAudioDecoder decoder;
     readonly IDictationOutput output;
+    readonly IDictationContext? context;
     readonly object gate = new();
 
     SenseVoiceRecognizer? recognizer;
@@ -56,7 +70,7 @@ public sealed class DictationService : IDisposable
     public event Action? Changed;
 
     public DictationService(AppSettings settings, ModelStore models, LLMClient llm, Func<bool> isRecording, Func<IEnumerable<string>> glossary,
-                            Func<string, IAudioSource> microphone, IAudioDecoder decoder, IDictationOutput output)
+                            Func<string, IAudioSource> microphone, IAudioDecoder decoder, IDictationOutput output, IDictationContext? context = null)
     {
         this.settings = settings;
         this.models = models;
@@ -66,6 +80,7 @@ public sealed class DictationService : IDisposable
         this.microphone = microphone;
         this.decoder = decoder;
         this.output = output;
+        this.context = context;
         settings.Changed += key =>
         {
             if (key is EnabledKey or AppSettings.DefaultMeetingLanguageKey) Refresh();
@@ -110,10 +125,25 @@ public sealed class DictationService : IDisposable
         }
     }
 
+    /// <summary>AI 能用（DEBUG 的假 AI 也算，dictatellm）</summary>
+    bool CanPolish => PolishUnavailable is null || DebugGenerate is not null;
     /// <summary>設定頁的「AI 潤飾」開關：沒設過時能用就開</summary>
-    public bool PolishSetting => settings.String(PolishKey) is null ? PolishUnavailable is null : settings.Flag(PolishKey, true);
+    public bool PolishSetting => settings.String(PolishKey) is null ? CanPolish : settings.Flag(PolishKey, true);
     /// <summary>這次真的會潤飾</summary>
-    public bool PolishEnabled => PolishUnavailable is null && PolishSetting;
+    public bool PolishEnabled => CanPolish && PolishSetting;
+    public bool FixTerms => settings.Flag(FixTermsKey, true);
+    public bool VoiceEdit => settings.Flag(VoiceEditKey, true);
+    public bool AppToneEnabled => settings.Flag(AppToneKey, true);
+    /// <summary>這次是「選了字、用說的改」：提示框說「說要怎麼改選取的字」「改寫中…」</summary>
+    public bool Editing { get { lock (gate) return session?.EditTarget is not null; } }
+
+    /// <summary>DEBUG 驗證用（dictatellm）：不叫真的 AI，(system, prompt) → 回的文字；null＝用設定的 AI</summary>
+    public Func<string, string, Task<string>>? DebugGenerate { get; set; }
+    /// <summary>DEBUG 驗證用（dictateterms）：加在詞彙表後面，不寫進資料庫</summary>
+    public IReadOnlyList<string> DebugTerms { get; set; } = [];
+
+    /// <summary>詞彙表（自己的＋公司的＋驗證用的），去重、最多 200 個（同 Mac 的 DictationPolisher.glossary）</summary>
+    List<string> Terms() => DictationPrompt.Glossary(glossary().Concat(DebugTerms));
 
     /// <summary>語音輸入的語言：會議語言的預設值（§4）</summary>
     MeetingLanguage Language => settings.DefaultMeetingLanguage;
@@ -220,7 +250,8 @@ public sealed class DictationService : IDisposable
     /// <summary>
     /// 開始聽。file 不是 null 時用音檔當麥克風（dictatefile）；回傳不能開始的原因（null 是開始了）
     /// </summary>
-    string? Begin(string? file, bool byKey, bool tap, bool paste, string? outputPath, double speed = 1, TaskCompletionSource<Result>? done = null)
+    string? Begin(string? file, bool byKey, bool tap, bool paste, string? outputPath, double speed = 1, TaskCompletionSource<Result>? done = null,
+                  string? debugSelection = null, AppTone.Target? debugApp = null)
     {
         if (isRecording())
         {
@@ -246,6 +277,8 @@ public sealed class DictationService : IDisposable
             s.Live.Feed(samples);
         };
         if (s.Source is FileSource fileSource) fileSource.OnEnded = () => Task.Run(() => Stop(s));
+        // 按下那一刻的前景程式與選取的文字（§5）：UI Automation 可能慢，不在鍵盤掛鉤的執行緒讀
+        s.Context = Task.Run(() => ReadContext(s, debugSelection, debugApp));
         Changed?.Invoke();
         // WasapiSource.Start 最多等 10 秒，不在呼叫的執行緒（鍵盤掛鉤、UI）做
         Task.Run(() =>
@@ -323,17 +356,26 @@ public sealed class DictationService : IDisposable
     {
         /// <summary>潤飾前的辨識結果、等最後一句定稿花的秒數</summary>
         public string Recognized { get; init; } = "";
+        /// <summary>照詞彙表修完專有名詞、英文詞的（潤飾、改寫拿到的）</summary>
+        public string Fixed { get; init; } = "";
+        /// <summary>這次是選了字、用說的改</summary>
+        public bool Edited { get; init; }
+        /// <summary>按下那一刻的前景程式（執行檔名稱）</summary>
+        public string? App { get; init; }
         public double FinalSeconds { get; init; }
         /// <summary>DEBUG 的 --set debugDictationCompare=YES：整段錄音再辨識一次的結果與秒數（決定要不要整段重辨識用，§4、§11）</summary>
         public string? Whole { get; init; }
         public double WholeSeconds { get; init; }
     }
 
-    /// <summary>dictatefile：用音檔當麥克風跑完整流程；paste 是 false 時不貼，只回傳結果</summary>
-    public Task<Result> RunFile(string path, bool paste, double speed)
+    /// <summary>
+    /// dictatefile：用音檔當麥克風跑完整流程；paste 是 false 時不貼，只回傳結果。
+    /// select：當成選了這段字（走改寫）；app：當成前景程式（看程式調語氣），都是驗證用
+    /// </summary>
+    public Task<Result> RunFile(string path, bool paste, double speed, string? select = null, AppTone.Target? app = null)
     {
         var done = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (Begin(path, byKey: false, tap: true, paste, outputPath: null, speed, done) is { } error) done.TrySetResult(new Result("", 0, error));
+        if (Begin(path, byKey: false, tap: true, paste, outputPath: null, speed, done, select, app) is { } error) done.TrySetResult(new Result("", 0, error));
         return done.Task;
     }
 
@@ -375,13 +417,28 @@ public sealed class DictationService : IDisposable
             var language = Language;
             text = settings.Script(text, language);
             var recognized = text;
+            // 先在本機照詞彙表修專有名詞（同音字）與英文詞（拼錯、大小寫、空格），潤飾拿到的就是對的寫法；沒開潤飾也照樣修（§5，同 Mac）
+            if (FixTerms)
+            {
+                var terms = Terms();
+                var english = EnglishTermFix.Apply(text, terms, EnglishTermFix.BundledIsEnglishWord).Text;
+                text = context is null ? english : ChineseTermFix.Apply(english, terms, context.Reading).Text;
+            }
+            var fixedText = text;
+            var (editTarget, target) = await ContextOf(s);
+            if (editTarget is not null)
+            {
+                result = await DeliverEdit(s, editTarget, text, language) with { Recognized = recognized, Fixed = fixedText, FinalSeconds = finalSeconds };
+                return;
+            }
             var polished = false;
             var polishFailed = false;
             if (PolishEnabled && DictationPrompt.ShouldPolish(text))
             {
                 lock (gate) s.Phase = Phase.Polishing;
                 Changed?.Invoke();
-                if (await Polish(text, language) is { } better)
+                var rule = AppToneEnabled && target is not null ? AppTone.Rule(target) : null;
+                if (await Polish(text, language, rule) is { } better)
                 {
                     text = better;
                     polished = true;
@@ -398,7 +455,8 @@ public sealed class DictationService : IDisposable
             else if (polishFailed) Show(L.T("潤飾失敗，已輸入原文"));
             result = new Result(text, s.Ended.Elapsed.TotalSeconds, null, polished, polishFailed)
             {
-                Recognized = recognized, FinalSeconds = finalSeconds, Whole = whole, WholeSeconds = wholeSeconds,
+                Recognized = recognized, Fixed = fixedText, FinalSeconds = finalSeconds, Whole = whole, WholeSeconds = wholeSeconds,
+                App = target?.Exe,
             };
         }
         catch (Exception e)
@@ -415,35 +473,90 @@ public sealed class DictationService : IDisposable
         }
     }
 
-    /// <summary>AI 潤飾：6 秒逾時、不重試；失敗、逾時、結果不像樣都回 null（用原文）</summary>
-    async Task<string?> Polish(string text, MeetingLanguage language)
+    /// <summary>AI 潤飾：6 秒逾時、不重試；失敗、逾時、結果不像樣都回 null（用原文）。appRule：看程式調語氣的第 8 條</summary>
+    async Task<string?> Polish(string text, MeetingLanguage language, string? appRule)
+    {
+        var (system, prompt) = DictationPrompt.Build(text, Terms(), language == MeetingLanguage.Zh, settings.SimplifiedChinese(language), appRule);
+        var json = await Generate("polish", system, prompt, DictationTiming.PolishTimeout);
+        return json is null ? null : DictationPrompt.ReadResult(json, text);
+    }
+
+    /// <summary>選了字：說的話當修改要求，AI 改好貼上取代選取的文字；失敗就什麼都不打，原文不動（§5，同 Mac 的 deliverEdit）</summary>
+    async Task<Result> DeliverEdit(Session s, string selection, string instruction, MeetingLanguage language)
+    {
+        lock (gate) s.Phase = Phase.Polishing;
+        Changed?.Invoke();
+        var (system, prompt) = DictationPrompt.BuildEdit(selection, instruction, Terms(), language == MeetingLanguage.Zh, settings.SimplifiedChinese(language));
+        var json = await Generate("edit", system, prompt, DictationTiming.EditTimeout);
+        if ((json is null ? null : DictationPrompt.ReadEdit(json, selection, instruction)) is not { } edited)
+        {
+            Show(L.T("改寫失敗，原文沒動"));
+            return new Result("", s.Ended.Elapsed.TotalSeconds, null, false, true) { Edited = true };
+        }
+        LastResult = edited;
+        if (s.Paste && await output.Paste(edited) != DictationOutputResult.Pasted) Show(L.T("已複製，按 Ctrl+V 貼上"));
+        return new Result(edited, s.Ended.Elapsed.TotalSeconds, null, true) { Edited = true };
+    }
+
+    /// <summary>呼叫設定的 AI（JSON，只有 text 欄位）：不重試、逾時就算失敗；回 JSON，失敗回 null</summary>
+    async Task<string?> Generate(string purpose, string system, string prompt, TimeSpan limit)
     {
         var clock = Stopwatch.StartNew();
-        using var timeout = new CancellationTokenSource(DictationTiming.PolishTimeout);
+        using var timeout = new CancellationTokenSource(limit);
         try
         {
+            if (DebugGenerate is { } fake)
+                return System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["text"] = await fake(system, prompt) });
             ApiRequest.NoRetry.Value = true;
-            var terms = DictationPrompt.Glossary(glossary());
-            var (system, prompt) = DictationPrompt.Build(text, terms, language == MeetingLanguage.Zh, settings.SimplifiedChinese(language));
             var call = llm.GenerateJson(settings.Provider, settings.Model, system, prompt, DictationPrompt.Format, timeout.Token);
-            // 後端沒照取消也不等：最多 6 秒
-            var first = await Task.WhenAny(call, Task.Delay(DictationTiming.PolishTimeout + TimeSpan.FromMilliseconds(200)));
+            // 後端沒照取消也不等
+            var first = await Task.WhenAny(call, Task.Delay(limit + TimeSpan.FromMilliseconds(200)));
             if (first != call)
             {
                 _ = call.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
-                Log.Info("dictation polish timed out");
+                Log.Info($"dictation {purpose} timed out");
                 return null;
             }
             var json = await call;
-            var result = DictationPrompt.ReadResult(json, text);
-            Log.Info($"dictation polish {(result is null ? "rejected" : "done")} in {clock.ElapsedMilliseconds} ms");
-            return result;
+            Log.Info($"dictation {purpose} done in {clock.ElapsedMilliseconds} ms");
+            return json;
         }
         catch (Exception e)
         {
-            Log.Info($"dictation polish failed in {clock.ElapsedMilliseconds} ms: {e.GetType().Name}");
+            Log.Info($"dictation {purpose} failed in {clock.ElapsedMilliseconds} ms: {e.GetType().Name}");
             return null;
         }
+    }
+
+    /// <summary>按下那一刻的前景程式與選取的文字；選取只在「選一段字、用說的改」開著、AI 能用、不超過 4000 字時算（同 Mac）</summary>
+    void ReadContext(Session s, string? debugSelection, AppTone.Target? debugApp)
+    {
+        AppTone.Target? app = null;
+        string? selection = null;
+        try
+        {
+            app = debugApp ?? context?.Foreground();
+            if (debugSelection is not null) selection = debugSelection;
+            else if (VoiceEdit && PolishUnavailable is null && context?.Selection() is { Length: > 0 and <= DictationPrompt.MaxSelection } selected)
+                selection = selected;
+        }
+        catch (Exception e)
+        {
+            Log.Error($"dictation context failed: {e.GetType().Name}");
+        }
+        lock (gate)
+        {
+            s.Target = app;
+            s.EditTarget = selection;
+        }
+        if (selection is not null) Changed?.Invoke();
+    }
+
+    /// <summary>收尾時拿按下那一刻讀到的；讀太久（程式沒回應）就當沒選字、認不出程式</summary>
+    async Task<(string? Selection, AppTone.Target? App)> ContextOf(Session s)
+    {
+        if (s.Context is { } task) await Task.WhenAny(task, Task.Delay(DictationTiming.ContextWait));
+        lock (gate) return (s.EditTarget, s.Target);
     }
 
     /// <summary>把每一句接起來：前後都是英數字時中間空一格，其他直接接</summary>
@@ -520,6 +633,10 @@ public sealed class DictationService : IDisposable
         public Stopwatch Held { get; } = Stopwatch.StartNew();
         public Stopwatch Ended { get; } = new();
         public Timer? Limit { get; set; }
+        /// <summary>按下那一刻讀的前景程式與選取（ReadContext）；EditTarget 不是 null＝這次是改寫</summary>
+        public Task? Context { get; set; }
+        public string? EditTarget { get; set; }
+        public AppTone.Target? Target { get; set; }
 
         public string Display() => Join([.. Finals, Volatile]);
     }

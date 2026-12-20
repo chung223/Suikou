@@ -88,6 +88,7 @@ public sealed partial class VoiceInputWindow : Window
         var key = phase == DictationService.Phase.Idle
             ? $"notice|{notice!.Text}|{notice.Action}"
             : phase == DictationService.Phase.Listening ? $"listening|{dictation.TapMode}" : "finishing";
+        key += dictation.Editing ? "|edit" : "";
         key += Dark ? "|dark" : "|light";
         if (key != shownKey)
         {
@@ -135,7 +136,8 @@ public sealed partial class VoiceInputWindow : Window
                     Width = LevelWidth, Height = 6, CornerRadius = new CornerRadius(3), Background = TrackColor, VerticalAlignment = VerticalAlignment.Center,
                     Child = levelFill,
                 });
-                row.Children.Add(Ui.Text(L.T("聆聽中"), 14, bold: true, color: Ink, wrap: false));
+                // 選了字：說的話是修改要求（§5，同 Mac）
+                row.Children.Add(Ui.Text(dictation.Editing ? L.T("說要怎麼改選取的字") : L.T("聆聽中"), 14, bold: true, color: Ink, wrap: false));
                 live = Ui.Text(Tail(dictation.Text), 14, color: Muted, wrap: false);
                 live.MaxWidth = 360;
                 live.VerticalAlignment = VerticalAlignment.Center;
@@ -148,7 +150,7 @@ public sealed partial class VoiceInputWindow : Window
                 break;
             case DictationService.Phase.Finishing or DictationService.Phase.Polishing:
                 row.Children.Add(new ProgressRing { Width = 14, Height = 14, IsActive = true, Foreground = Accent, VerticalAlignment = VerticalAlignment.Center });
-                row.Children.Add(Ui.Text(L.T("整理中…"), 14, color: Ink, wrap: false));
+                row.Children.Add(Ui.Text(dictation.Editing ? L.T("改寫中…") : L.T("整理中…"), 14, color: Ink, wrap: false));
                 break;
             default:
                 row.Children.Add(Ui.Text(notice!.Text, 14, color: Ink, wrap: false));

@@ -50,7 +50,17 @@ public static partial class ControlPipe
     static JsonNode? Dictation(AppHost host, string[] args)
     {
         if (args is ["snapxaml", var snapWhich, var snapPath]) return SnapXaml(snapWhich, snapPath);
-        if (args.FirstOrDefault() is not ("dictate" or "dictatefile" or "dictatestate" or "dictateset")) return null;
+        // dictatecontext：現在的前景程式、選取的文字（驗證 UI Automation 讀選取，§5）
+        if (args is ["dictatecontext", ..])
+        {
+            var probe = new DictationContext();
+            return Later(() => Task.Run(() =>
+            {
+                var app = probe.Foreground();
+                return (JsonNode)new JsonObject { ["exe"] = app?.Exe, ["name"] = app?.Name, ["selection"] = probe.Selection() };
+            }));
+        }
+        if (args.FirstOrDefault() is not ("dictate" or "dictatefile" or "dictatestate" or "dictateset" or "dictateterms" or "dictatellm")) return null;
         if (DictationHost.Current is not { } dictation) return new JsonObject { ["error"] = "dictation not started" };
         var service = dictation.Service;
         switch (args[0])
@@ -72,14 +82,19 @@ public static partial class ControlPipe
                 var paste = args.Contains("--paste");
                 var speed = args.Skip(2).FirstOrDefault(a => a.StartsWith("speed=", StringComparison.Ordinal)) is { } s
                     && double.TryParse(s[6..], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) && x > 0 ? x : 1;
+                // select=<選取的文字>：當成選了字（走改寫）；app=<執行檔名稱>：當成前景程式（看程式調語氣），同 Mac
+                var select = args.Skip(2).FirstOrDefault(a => a.StartsWith("select=", StringComparison.Ordinal))?[7..];
+                var app = args.Skip(2).FirstOrDefault(a => a.StartsWith("app=", StringComparison.Ordinal))?[4..] is { } exe
+                    ? new AppTone.Target(exe, exe) : null;
                 return Later(async () =>
                 {
-                    var r = await service.RunFile(path, paste, speed);
+                    var r = await service.RunFile(path, paste, speed, select, app);
                     var json = new JsonObject
                     {
                         ["result"] = r.Text, ["seconds"] = Math.Round(r.Seconds, 3), ["polished"] = r.Polished, ["polishFailed"] = r.PolishFailed,
                         ["notice"] = service.CurrentNotice?.Text,
                         ["recognized"] = r.Recognized, ["finalSeconds"] = Math.Round(r.FinalSeconds, 3),
+                        ["fixed"] = r.Fixed, ["edited"] = r.Edited, ["app"] = r.App,
                     };
                     if (r.Whole is { } whole) (json["whole"], json["wholeSeconds"]) = (whole, Math.Round(r.WholeSeconds, 3));
                     if (r.Error is { } error) json["error"] = error;
@@ -93,6 +108,24 @@ public static partial class ControlPipe
                 else if (args[2] is "YES" or "NO") host.Settings.Set(args[1], args[2] == "YES");
                 else host.Settings.Set(args[1], args[2]);
                 host.Settings.NotifySummarizerChanged();
+                return Ok;
+            // dictateterms <詞,詞,…>|off：驗證用的詞彙表，加在使用者的詞彙表後面（不寫進資料庫，同 Mac）
+            case "dictateterms" when args.Length > 1:
+                service.DebugTerms = args[1] == "off" ? [] : args[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                return Ok;
+            // dictatellm <記錄.json> <回覆…>|off：假 AI（潤飾、改寫都用它），把送出去的提示詞寫進記錄、回固定的字（同 Mac）
+            case "dictatellm" when args.Length > 1:
+                if (args[1] == "off") service.DebugGenerate = null;
+                else if (args.Length > 2)
+                {
+                    var log = args[1];
+                    var reply = string.Join(' ', args[2..]);
+                    service.DebugGenerate = (system, prompt) =>
+                    {
+                        File.WriteAllText(log, new JsonObject { ["system"] = system, ["prompt"] = prompt, ["reply"] = reply }.ToJsonString(Pretty));
+                        return Task.FromResult(reply);
+                    };
+                }
                 return Ok;
             case "dictatestate":
             {
@@ -109,7 +142,7 @@ public static partial class ControlPipe
         var service = dictation.Service;
         return new JsonObject
         {
-            ["phase"] = service.Current.ToString().ToLowerInvariant(),
+            ["phase"] = service.Current.ToString().ToLowerInvariant(), ["editing"] = service.Editing,
             ["tapMode"] = service.TapMode,
             ["text"] = service.Text,
             ["lastResult"] = service.LastResult,

@@ -22,7 +22,7 @@ public sealed class DictationHost : IDisposable
         Service = new DictationService(host.Settings, host.Models, host.Llm, () => host.Recorder.IsRecording,
             // 詞庫：自己的詞彙表＋公司詞彙表合併（同 JobRunner.GlossaryTerms）
             () => host.Enterprise.Glossary.Merged(host.Db.Glossary().Select(t => t.Term)),
-            device => new WasapiSource(WasapiSource.Kind.Microphone, device), host.Decoder, Output);
+            device => new WasapiSource(WasapiSource.Kind.Microphone, device), host.Decoder, Output, new DictationContext());
         Window = new VoiceInputWindow(host, Service);
         Hook.Pressed += Service.KeyDown;
         Hook.Released += Service.KeyUp;
