@@ -1,3 +1,8 @@
+> **這是「隨口 Suikou」的分支，不是拾音官方版本。**
+> 隨口根據 [拾音 Shiyin](https://github.com/juinwei7/Shiyin)（作者 juinwei7，GNU AGPL-3.0）修改：改名、加上語音輸入（按快捷鍵說話、AI 潤飾後打進任何 App），並拿掉連到原作者服務的入口（拾音雲端、帳號、檢查更新、回報問題）。
+> 隨口的修改在 `dictation` 分支，同樣以 AGPL-3.0 公開；說明見 [docs/dictation.md](docs/dictation.md)。隨口的問題請不要回報給拾音的作者。
+> 以下是拾音原本的說明。
+
 <img src="docs/images/icon.png" width="96" alt="拾音圖示">
 
 **繁體中文** | [English](.github/README.md) | 官網：[shiyin.weibuilds.com](https://shiyin.weibuilds.com)
