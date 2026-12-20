@@ -79,20 +79,39 @@ struct DictationSettingsView: View {
                 }
                 .disabled(taiwanModel.info == nil)
                 HStack(spacing: 8) {
+                    let catalog = TaiwanASRModel.catalogURL != nil
                     switch taiwanModel.phase {
-                    case .importing:
-                        ProgressView().controlSize(.small)
-                        Text(MeetingLanguage.ui(zh: "核對、安裝模型中…", en: "Checking and installing the model…"))
-                            .font(.callout).foregroundStyle(.secondary)
+                    case .importing, .checking, .downloading:
+                        if case .downloading(let fraction) = taiwanModel.phase {
+                            ProgressView(value: fraction).frame(width: 80)
+                            Text(MeetingLanguage.ui(zh: "下載台灣版模型 \(Int(fraction * 100))%", en: "Downloading the Taiwan model \(Int(fraction * 100))%"))
+                                .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                        } else {
+                            ProgressView().controlSize(.small)
+                            Text(taiwanModel.phase == .checking ? MeetingLanguage.ui(zh: "檢查有沒有新版…", en: "Checking for a new version…")
+                                                                : MeetingLanguage.ui(zh: "核對、安裝模型中…", en: "Checking and installing the model…"))
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
                         Spacer()
                     default:
                         if let info = taiwanModel.info {
-                            Text(MeetingLanguage.ui(zh: "已匯入「\(info.name)」，\(ByteCountFormatter.string(fromByteCount: info.bytes, countStyle: .file))",
-                                                    en: "Imported \"\(info.name)\", \(ByteCountFormatter.string(fromByteCount: info.bytes, countStyle: .file))"))
+                            let size = ByteCountFormatter.string(fromByteCount: info.bytes, countStyle: .file)
+                            Text(catalog && taiwanModel.upToDate
+                                 ? MeetingLanguage.ui(zh: "「\(info.name)」，已是最新版", en: "\"\(info.name)\", up to date")
+                                 : MeetingLanguage.ui(zh: "已裝「\(info.name)」，\(size)", en: "Installed \"\(info.name)\", \(size)"))
                                 .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                             Spacer()
-                            Button(MeetingLanguage.ui(zh: "換一份…", en: "Replace…")) { pickModel() }
+                            if catalog {
+                                Button(MeetingLanguage.ui(zh: "檢查更新", en: "Check for Update")) { taiwanModel.checkForUpdate(manual: true) }
+                            } else {
+                                Button(MeetingLanguage.ui(zh: "換一份…", en: "Replace…")) { pickModel() }
+                            }
                             Button(MeetingLanguage.ui(zh: "移除", en: "Remove")) { taiwanModel.remove() }
+                        } else if catalog {
+                            Text(MeetingLanguage.ui(zh: "要先下載模型（約 241 MB），之後有新版會自動更新。", en: "Download the model first (about 241 MB). New versions update automatically."))
+                                .font(.callout).foregroundStyle(.secondary)
+                            Spacer()
+                            Button(MeetingLanguage.ui(zh: "下載", en: "Download")) { taiwanModel.checkForUpdate(manual: true) }
                         } else {
                             Text(MeetingLanguage.ui(zh: "要先匯入模型檔（tw-asr 做好的資料夾或 zip）。", en: "Import the model first (a folder or zip made by tw-asr)."))
                                 .font(.callout).foregroundStyle(.secondary)

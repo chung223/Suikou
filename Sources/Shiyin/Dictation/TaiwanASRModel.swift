@@ -4,8 +4,10 @@ import Observation
 
 /// 台灣版辨識模型裝在哪、要不要用（docs/dictation.md §4）
 ///
-/// 模型還不公開發佈（tw-asr 的訓練資料授權沒查完），隨口的原始碼又是公開的，所以不寫下載網址：
-/// 使用者在設定裡「匯入模型…」，選 tw-asr 做好的資料夾或它的 zip（例如 iCloud「貼貼模型/貼貼語音模型第三輪8位元.zip」）。
+/// 模型還不公開發佈（tw-asr 的訓練資料授權沒查完），隨口的原始碼又是公開的，所以不寫下載網址。兩種裝法：
+/// - 這台設了模型清單網址（UserDefaults `dictationTaiwanCatalog`，只存在這台，見 TaiwanASRUpdate.swift）：
+///   從清單下載，之後自動跟著更新。
+/// - 沒設：設定裡「匯入模型…」，選 tw-asr 做好的資料夾或它的 zip（例如 iCloud「貼貼模型/貼貼語音模型第三輪8位元.zip」）。
 /// 匯入時檢查：三個必要的檔都在、ready.json 的 guardRevision ≥ 2（前處理修過 Mac 長句算錯）、
 /// manifest.sha256 列的每個檔核對一致、真的載入得起來；全部過了才換上，舊的那份才刪。
 /// 裝在 <資料夾>/models/taiwan-asr/current，旁邊 info.json 記名稱、大小、匯入時間。
@@ -15,16 +17,29 @@ final class TaiwanASRModel {
     static let shared = TaiwanASRModel()
 
     struct Info: Codable, Equatable {
+        /// 清單裡的版本代號（例如 tw-r3）；匯入的沒有
+        var id: String?
         var name: String
         var bytes: Int64
         var imported: Date
         var manifest: String
     }
 
-    enum Phase: Equatable { case idle, importing, failed(String) }
+    enum Phase: Equatable { case idle, importing, checking, downloading(Double), failed(String) }
 
-    private(set) var info: Info?
-    private(set) var phase: Phase = .idle
+    var info: Info?
+    var phase: Phase = .idle
+    /// 最近一次檢查清單的結果：已經是最新版
+    var upToDate = false
+    @ObservationIgnored var updateTask: Task<Void, Never>?
+    @ObservationIgnored var autoTask: Task<Void, Never>?
+
+    var isBusy: Bool {
+        switch phase {
+        case .importing, .checking, .downloading: true
+        default: false
+        }
+    }
 
     nonisolated static var root: URL { Paths.modelsDir.appendingPathComponent("taiwan-asr", isDirectory: true) }
     nonisolated static var installedDirectory: URL { root.appendingPathComponent("current", isDirectory: true) }
@@ -61,8 +76,9 @@ final class TaiwanASRModel {
     // MARK: 匯入、移除
 
     func importModel(from url: URL) {
-        guard phase != .importing else { return }
+        guard !isBusy else { return }
         phase = .importing
+        upToDate = false
         Task {
             do {
                 let info = try await Task.detached(priority: .userInitiated) { try Self.install(from: url) }.value
@@ -77,10 +93,12 @@ final class TaiwanASRModel {
     }
 
     func remove() {
+        updateTask?.cancel()
         Task { await TaiwanASR.shared.unload() }
         try? FileManager.default.removeItem(at: Self.root)
         info = nil
         phase = .idle
+        upToDate = false
     }
 
     struct ImportError: Error {
@@ -109,11 +127,15 @@ final class TaiwanASRModel {
         guard let folder = findModelFolder(in: source) else {
             throw ImportError(message: zh("裡面找不到辨識模型（要有 SenseVoiceSmall.mlmodelc）。", "No speech model found (SenseVoiceSmall.mlmodelc is missing)."))
         }
-        let manifest = try verify(folder)
+        return try installFolder(folder, name: url.deletingPathExtension().lastPathComponent, id: nil, staging: staging, move: false)
+    }
 
-        // 先複製到暫存，試載入成功才換上
+    /// 檢查、核對 → 放進暫存（move：下載來的直接搬，匯入的複製）→ 試載入 → 換上、寫 info.json
+    nonisolated static func installFolder(_ folder: URL, name: String, id: String?, staging: URL, move: Bool) throws -> Info {
+        let fm = FileManager.default
+        let manifest = try verify(folder)
         let candidate = staging.appendingPathComponent("model", isDirectory: true)
-        try fm.copyItem(at: folder, to: candidate)
+        if move { try fm.moveItem(at: folder, to: candidate) } else { try fm.copyItem(at: folder, to: candidate) }
         do {
             _ = try TaiwanASR.load(candidate)
         } catch {
@@ -124,11 +146,16 @@ final class TaiwanASRModel {
 
         let files = fm.enumerator(at: installedDirectory, includingPropertiesForKeys: [.fileSizeKey])?.allObjects as? [URL] ?? []
         let bytes = files.reduce(Int64(0)) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
-        let info = Info(name: url.deletingPathExtension().lastPathComponent, bytes: bytes, imported: .now, manifest: manifest)
+        let info = Info(id: id, name: name, bytes: bytes, imported: .now, manifest: manifest)
+        saveInfo(info)
+        return info
+    }
+
+    nonisolated static func saveInfo(_ info: Info?) {
+        guard let info else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(info).write(to: infoFile, options: .atomic)
-        return info
+        try? encoder.encode(info).write(to: infoFile, options: .atomic)
     }
 
     /// 找含 SenseVoiceSmall.mlmodelc 的資料夾（zip 裡多半包一層），最多往下找三層
@@ -186,7 +213,7 @@ final class TaiwanASRModel {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    nonisolated private static func zh(_ zh: String, _ en: String) -> String {
+    nonisolated static func zh(_ zh: String, _ en: String) -> String {
         Locale.preferredLanguages.first?.hasPrefix("zh") == false ? en : zh
     }
 }

@@ -31,6 +31,9 @@ final class TaiwanASRTests: XCTestCase {
                        "這個 branch 我晚點再 merge 你先不要動")
         XCTAssertEqual(TaiwanASR.clean("<|zh|><|woitn|>我 们  明天 见"), "我們明天見")
         XCTAssertEqual(TaiwanASR.clean("<|zh|><|woitn|>"), "")
+        XCTAssertEqual(TaiwanASR.clean("<|zh|><|woitn|>我把 screenshot 贴在 slack 的频道里了"), "我把 screenshot 貼在 slack 的頻道裡了")
+        XCTAssertEqual(TaiwanASR.fixLi("這里離公里數最多的里長家里有五公里"), "這裡離公里數最多的里長家裡有五公里")
+        XCTAssertEqual(TaiwanASR.fixLi("鄰里之間萬里長城"), "鄰里之間萬里長城")
         XCTAssertEqual(TaiwanASR.clean("<|zh|><|woitn|>请在十二月二十六号下午五点前交"), "請在12月26號下午5點前交")
     }
 
@@ -58,5 +61,30 @@ final class TaiwanASRTests: XCTestCase {
         XCTAssertEqual(try TaiwanASRModel.verify(model).count, 64)
         try Data("壞掉".utf8).write(to: model.appendingPathComponent("vocab.json"))
         XCTAssertThrowsError(try TaiwanASRModel.verify(model))   // 核對不一致
+    }
+
+    /// 清單檢查：合理的那筆才用；路徑跳出資料夾、大小對不上、少必要的檔、前處理沒修過都整份不用
+    func testCatalog() throws {
+        func plist(_ mutate: (inout [String: Any]) -> Void = { _ in }) throws -> Data {
+            let sha = String(repeating: "a", count: 64)
+            let files: [[String: Any]] = TaiwanASRModel.requiredFiles.map { ["path": $0, "size": 10, "sha256": sha] }
+                + [["path": "SenseVoiceSmall.mlmodelc/weights/weight.bin", "size": 30, "sha256": sha,
+                    "parts": [["size": 20, "sha256": sha], ["size": 10, "sha256": sha]]]]
+            var entry: [String: Any] = ["id": "tw-r4", "name": "台灣版（第四輪）", "family": "sensevoice-small", "guardRevision": 2,
+                                        "published": "2026-12-30", "totalBytes": 60, "files": files]
+            mutate(&entry)
+            return try PropertyListSerialization.data(fromPropertyList: ["format": 1, "latest": "tw-r4", "models": [entry]], format: .xml, options: 0)
+        }
+        let entry = try TaiwanASRModel.latestEntry(plist())
+        XCTAssertEqual(entry.id, "tw-r4")
+        XCTAssertEqual(entry.files.last?.blobs.count, 2)
+        XCTAssertThrowsError(try TaiwanASRModel.latestEntry(plist { $0["guardRevision"] = 1 }))
+        XCTAssertThrowsError(try TaiwanASRModel.latestEntry(plist { $0["totalBytes"] = 61 }))
+        XCTAssertThrowsError(try TaiwanASRModel.latestEntry(plist { $0["id"] = "../x" }))
+        XCTAssertThrowsError(try TaiwanASRModel.latestEntry(plist { e in
+            var files = e["files"] as! [[String: Any]]; files[0]["path"] = "../vocab.json"; e["files"] = files }))
+        XCTAssertThrowsError(try TaiwanASRModel.latestEntry(plist { e in
+            var files = e["files"] as! [[String: Any]]; files.removeFirst(); e["files"] = files; e["totalBytes"] = 50 }))
+        XCTAssertThrowsError(try TaiwanASRModel.latestEntry(Data("不是清單".utf8)))
     }
 }

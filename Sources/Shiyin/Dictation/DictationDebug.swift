@@ -8,7 +8,7 @@ import AppKit
 /// - dictateterms <詞,詞,…>|off：驗證用的詞彙表，加在使用者的詞彙表後面（不寫進資料庫）
 /// - dictatellm <記錄.json> <回覆>|off：假 AI（潤飾、改寫都用它）：把送出去的提示詞寫進記錄，回固定的字
 /// - dictatemodel <模型資料夾>|system|off：驗證用，台灣版辨識改用這個資料夾（system＝強制系統辨識；off＝照設定）
-/// - dictatemodel import <zip 或資料夾>｜remove：走設定頁同一條匯入、移除流程
+/// - dictatemodel import <zip 或資料夾>｜remove｜check｜catalog <網址>|off：匯入、移除、檢查更新同設定頁；catalog 設這台的清單網址
 /// - dictatefile 另可加 select=<選取的文字>（當成有選字，走改寫）、app=<bundle id>（當成前景 App，依 App 調語氣）
 @MainActor
 enum DictationDebug {
@@ -78,6 +78,10 @@ enum DictationDebug {
             case "system": TaiwanASRModel.debugDirectory = nil; TaiwanASRModel.debugForceSystem = true
             case "import" where args.count > 2: TaiwanASRModel.shared.importModel(from: URL(fileURLWithPath: args[2]))
             case "remove": TaiwanASRModel.shared.remove()
+            case "check": TaiwanASRModel.shared.checkForUpdate(manual: true)
+            case "catalog" where args.count > 2:   // 設這台的清單網址（off＝清掉）；網址不要寫進 repo
+                if args[2] == "off" { UserDefaults.standard.removeObject(forKey: TaiwanASRModel.catalogKey) }
+                else { UserDefaults.standard.set(args[2], forKey: TaiwanASRModel.catalogKey) }
             default: TaiwanASRModel.debugDirectory = URL(fileURLWithPath: args[1]); TaiwanASRModel.debugForceSystem = false
             }
         case "dictateterms":

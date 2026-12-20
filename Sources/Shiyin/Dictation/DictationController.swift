@@ -131,6 +131,7 @@ final class DictationController {
             DictationHotKey.shared.register(shortcut)
             let language = AppSettings.defaultMeetingLanguage
             Task { try? await LiveTranscriber.ensureAssets(language) }
+            TaiwanASRModel.shared.startAutoUpdate()
         } else {
             DictationHotKey.shared.register(nil)
             if phase == .listening { cancel() }
@@ -281,12 +282,14 @@ final class DictationController {
         let system = quiet ? "" : text.trimmingCharacters(in: .whitespacesAndNewlines)
         live = nil
         var raw = system
+        var taiwanOutput = ""
         // 台灣版辨識：整段錄音送進去，標點從系統辨識搬過來；失敗、太短太長、辨識出空的就照用系統辨識
         if !quiet, let dir = taiwanDirectory {
             let samples = bridge.takeRecording()
             let began = Date()
             do {
                 if let output = try await TaiwanASR.shared.transcribe(samples, directory: dir), !output.isEmpty {
+                    taiwanOutput = output
                     // 跟會議轉錄的 Qwen 一樣套語言的用字修正（「里」→「裡」這類），簡體介面再轉回簡體
                     let taiwan = AppSettings.script(language.profile.fixScript(output), for: language)
                     raw = system.isEmpty ? taiwan : PunctuationTransfer.apply(from: system, to: taiwan)
@@ -295,7 +298,7 @@ final class DictationController {
                 log.error("taiwan asr failed: \(error.localizedDescription, privacy: .public)")
             }
             #if DEBUG
-            debugASR = ["system": system, "taiwan": raw, "taiwanMs": Int(Date().timeIntervalSince(began) * 1000)]
+            debugASR = ["system": system, "taiwan": raw, "taiwanOutput": taiwanOutput, "samples": samples.count, "taiwanMs": Int(Date().timeIntervalSince(began) * 1000)]
             #endif
         } else {
             #if DEBUG
@@ -463,9 +466,12 @@ final class DictationController {
         switch model.phase {
         case .idle: break
         case .importing: phase = "importing"
+        case .checking: phase = "checking"
+        case .downloading(let fraction): phase = "downloading \(Int(fraction * 100))%"
         case .failed(let message): phase = "failed: " + message
         }
-        return ["installed": model.info?.name ?? NSNull(), "bytes": model.info?.bytes ?? 0, "phase": phase,
+        return ["installed": model.info?.name ?? NSNull(), "id": model.info?.id ?? NSNull(), "bytes": model.info?.bytes ?? 0, "phase": phase,
+                "upToDate": model.upToDate, "catalog": TaiwanASRModel.catalogURL != nil,
                 "on": DictationSettings.taiwanModel, "active": TaiwanASRModel.activeDirectory?.path ?? NSNull()]
     }
 }

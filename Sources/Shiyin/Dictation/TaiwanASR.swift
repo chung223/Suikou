@@ -80,6 +80,26 @@ actor TaiwanASR {
         text = ZhNumberITN.apply(ChineseScript.toTaiwan(text))
         text = text.replacingOccurrences(of: "(?<=\\p{Han}) +(?=\\p{Han})", with: "", options: .regularExpression)
         text = text.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return fixLi(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// 簡體「里」轉繁體時字表不會變成「裡」（只有整個詞在詞表才會），口語「這里、心里、頻道里」很常見。
+    /// 除了真的用「里」的詞（公里、里長、鄰里、萬里…）都換成「裡」
+    nonisolated static let liKeep = ["公里", "英里", "海里", "華里", "千里", "萬里", "百里", "鄰里", "鄉里", "故里", "里長", "里民",
+                                     "里程", "里約", "里斯本", "里拉", "里昂", "里歐", "里加", "馬里", "阿里",
+                                     "伊里", "里辦公處", "村里", "平方公里"]
+    nonisolated static func fixLi(_ text: String) -> String {
+        guard text.contains("里") else { return text }
+        var chars = Array(text)
+        for i in chars.indices where chars[i] == "里" {
+            let kept = liKeep.contains { word in
+                let w = Array(word)
+                return w.indices.contains { k in
+                    w[k] == "里" && i - k >= 0 && i - k + w.count <= chars.count && Array(chars[(i - k)..<(i - k + w.count)]) == w
+                }
+            }
+            if !kept { chars[i] = "裡" }
+        }
+        return String(chars)
     }
 }
