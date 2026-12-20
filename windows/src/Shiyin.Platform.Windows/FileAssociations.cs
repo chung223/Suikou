@@ -10,10 +10,19 @@ namespace Shiyin.Platform;
 /// </summary>
 public static partial class FileAssociations
 {
-    const string ProgId = "ShiyinApp.Package";
+    // 隨口：自己的 ProgId（官方是 ShiyinApp.Package）。兩個都裝時 .shiyin 給最後裝的那個開，解除安裝隨口不會刪到官方的
+    const string ProgId = Shiyin.Suikou.Brand.PackId + ".Package";
+    // 「開啟檔案」清單用執行檔名稱當鍵，兩邊都叫 Shiyin.exe 分不開（docs/dictation.md §11）：隨口只改名、只刪指到自己的那一份
     const string AppKey = @"Software\Classes\Applications\Shiyin.exe";
 
     static string Command => $"\"{Environment.ProcessPath}\" \"%1\"";
+
+    /// <summary>Applications\Shiyin.exe 是不是這一個程式註冊的（不是官方拾音的）</summary>
+    static bool Ours(RegistryKey app)
+    {
+        using var command = app.OpenSubKey(@"shell\open\command");
+        return string.Equals(command?.GetValue("") as string, Command, StringComparison.OrdinalIgnoreCase);
+    }
 
     public static void Register()
     {
@@ -63,7 +72,7 @@ public static partial class FileAssociations
                     changed = true;
                 }
             using (var app = Registry.CurrentUser.OpenSubKey(AppKey, true))
-                if (app is not null && app.GetValue("FriendlyAppName") as string != Localization.L.T("拾音"))
+                if (app is not null && Ours(app) && app.GetValue("FriendlyAppName") as string != Localization.L.T("拾音"))
                 {
                     app.SetValue("FriendlyAppName", Localization.L.T("拾音"));
                     changed = true;
@@ -81,7 +90,9 @@ public static partial class FileAssociations
         try
         {
             Registry.CurrentUser.DeleteSubKeyTree($@"Software\Classes\{ProgId}", false);
-            Registry.CurrentUser.DeleteSubKeyTree(AppKey, false);
+            bool ours;
+            using (var app = Registry.CurrentUser.OpenSubKey(AppKey)) ours = app is not null && Ours(app);
+            if (ours) Registry.CurrentUser.DeleteSubKeyTree(AppKey, false);
             using (var ext = Registry.CurrentUser.OpenSubKey(@"Software\Classes\.shiyin", true))
                 if (ext?.GetValue("") as string == ProgId) Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\.shiyin", false);
             foreach (var ext in Importer.MediaExtensions)
