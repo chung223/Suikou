@@ -32,7 +32,7 @@ REMOTE=suikou
 SPARKLE_ACCOUNT=suikou
 BUNDLE_ID=men.chung.suikou
 SCRATCH=${SHIYIN_SCRATCH:-$HOME/Library/Caches/SuikouBuild}
-OUT=$SCRATCH/release
+OUT=$SCRATCH/suikou-release   # 不能叫 release：那是 swift build 自己的捷徑（指到 out/Products/Release），刪掉會讓下次建置出錯
 NOTARIZE=1
 PUBLISH=0
 case ${1:-} in

@@ -20,8 +20,11 @@ CONFIG="release"
 [ "${1:-}" = "--debug" ] && CONFIG="debug"
 
 # --disable-keychain：下載 whisper.cpp 的 XCFramework 時不要去鑰匙圈找 GitHub 帳密
-swift build -c "$CONFIG" --arch arm64 --disable-keychain --scratch-path "$SCRATCH"
-BIN_DIR="$(swift build -c "$CONFIG" --arch arm64 --disable-keychain --scratch-path "$SCRATCH" --show-bin-path)"
+# SHIYIN_SWIFT_FLAGS：額外的 swift build 參數，例如記憶體吃緊時用「-j 2 -Xswiftc -num-threads -Xswiftc 4」
+# （正式版整個模組一起編，12 條執行緒時約 4 GB）；不設就照舊
+EXTRA_FLAGS=(${SHIYIN_SWIFT_FLAGS:-})
+swift build -c "$CONFIG" --arch arm64 --disable-keychain --scratch-path "$SCRATCH" ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
+BIN_DIR="$(swift build -c "$CONFIG" --arch arm64 --disable-keychain --scratch-path "$SCRATCH" ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"} --show-bin-path)"
 
 # 重建前先結束從這個路徑啟動的拾音：不然 LaunchServices 會把重建後的 bundle 當成另一個 app，
 # 兩個程序共用同一個資料庫、同時跑工作。10 秒內沒結束（例如卡在結束確認）就強制結束：
