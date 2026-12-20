@@ -16,13 +16,19 @@ public sealed class DictationHost : IDisposable
     public DictationKeyboardHook Hook { get; } = new();
     public ClipboardPaste Output { get; } = new();
     public VoiceInputWindow Window { get; }
+    /// <summary>語音輸入紀錄（§6）：資料夾裡的 dictation-history.json</summary>
+    public DictationHistory History { get; }
+    readonly AppHost host;
+    DictationHistoryWindow? historyWindow;
 
     DictationHost(AppHost host)
     {
+        this.host = host;
+        History = new DictationHistory(Path.Combine(host.Paths.Home, "dictation-history.json"));
         Service = new DictationService(host.Settings, host.Models, host.Llm, () => host.Recorder.IsRecording,
             // 詞庫：自己的詞彙表＋公司詞彙表合併（同 JobRunner.GlossaryTerms）
             () => host.Enterprise.Glossary.Merged(host.Db.Glossary().Select(t => t.Term)),
-            device => new WasapiSource(WasapiSource.Kind.Microphone, device), host.Decoder, Output, new DictationContext());
+            device => new WasapiSource(WasapiSource.Kind.Microphone, device), host.Decoder, Output, new DictationContext(), History);
         Window = new VoiceInputWindow(host, Service);
         Hook.Pressed += Service.KeyDown;
         Hook.Released += Service.KeyUp;
@@ -43,8 +49,27 @@ public sealed class DictationHost : IDisposable
         Hook.CaptureEscape = Service.Current == DictationService.Phase.Listening;
     }
 
+    /// <summary>打開「語音輸入紀錄」視窗（系統匣選單、設定頁的「打開紀錄」）；開著就拉到前面</summary>
+    public void ShowHistory()
+    {
+        if (historyWindow is null)
+        {
+            historyWindow = new DictationHistoryWindow(host.Settings, History, Output.Copy);
+            historyWindow.Window.Closed += (_, _) => historyWindow = null;
+            // 同 Mac 560 × 640，最小 460 × 420
+            WindowPlacement.Center(historyWindow.Window, 560, 640);
+            WindowPlacement.MinimumSize(historyWindow.Window, 460, 420);
+        }
+        historyWindow.Window.Activate();
+    }
+
+    /// <summary>開著的紀錄視窗（DEBUG 的 snapxaml history 用）</summary>
+    public Microsoft.UI.Xaml.Window? HistoryWindow => historyWindow?.Window;
+
     public void Dispose()
     {
+        // 視窗開著時 Exit() 之後程序不會結束（同 Program.Quit 關設定、說明那段）
+        historyWindow?.Window.Close();
         Hook.Dispose();
         Service.Dispose();
         Output.Dispose();

@@ -640,6 +640,7 @@ public sealed class App : Application, Microsoft.UI.Xaml.Markup.IXamlMetadataPro
         menu.Items.Add(new MenuFlyoutSeparator());
         // 隨口：把最後一次語音輸入的結果放進剪貼簿
         if (Shiyin.Suikou.DictationHost.Current?.Service is { LastResult: { Length: > 0 } } dictation) menu.Items.Add(Ui.Item(L.T("複製上一次語音輸入"), () => dictation.CopyLast()));
+        if (Shiyin.Suikou.DictationHost.Current is { } dictationHost) menu.Items.Add(Ui.Item(L.T("語音輸入紀錄…"), dictationHost.ShowHistory));
         menu.Items.Add(Ui.Item(L.T("打開拾音"), ShowMain));
         menu.Items.Add(Ui.Item(L.T("使用說明"), ShowGuide));
         menu.Items.Add(Ui.Item(L.T("關於拾音"), ShowAbout));

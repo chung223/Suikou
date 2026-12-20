@@ -41,6 +41,8 @@ public sealed class DictationService : IDisposable
     public const string EnabledKey = "dictationEnabled", PolishKey = "dictationPolish";
     /// <summary>照詞彙表修專有名詞和英文詞、選一段字用說的改、看程式調語氣（§5，同 Mac，沒設過都是開）</summary>
     public const string FixTermsKey = "dictationFixTerms", VoiceEditKey = "dictationVoiceEdit", AppToneKey = "dictationAppTone";
+    /// <summary>留語音輸入紀錄（§6，同 Mac，沒設過是開）</summary>
+    public const string HistoryKey = "dictationHistory";
 
     public enum Phase { Idle, Listening, Finishing, Polishing }
 
@@ -58,6 +60,8 @@ public sealed class DictationService : IDisposable
     readonly IAudioDecoder decoder;
     readonly IDictationOutput output;
     readonly IDictationContext? context;
+    /// <summary>語音輸入紀錄（§6）；null 是不記（測試）</summary>
+    public DictationHistory? History { get; }
     readonly object gate = new();
 
     SenseVoiceRecognizer? recognizer;
@@ -70,7 +74,8 @@ public sealed class DictationService : IDisposable
     public event Action? Changed;
 
     public DictationService(AppSettings settings, ModelStore models, LLMClient llm, Func<bool> isRecording, Func<IEnumerable<string>> glossary,
-                            Func<string, IAudioSource> microphone, IAudioDecoder decoder, IDictationOutput output, IDictationContext? context = null)
+                            Func<string, IAudioSource> microphone, IAudioDecoder decoder, IDictationOutput output, IDictationContext? context = null,
+                            DictationHistory? history = null)
     {
         this.settings = settings;
         this.models = models;
@@ -81,6 +86,7 @@ public sealed class DictationService : IDisposable
         this.decoder = decoder;
         this.output = output;
         this.context = context;
+        History = history;
         settings.Changed += key =>
         {
             if (key is EnabledKey or AppSettings.DefaultMeetingLanguageKey) Refresh();
@@ -134,6 +140,24 @@ public sealed class DictationService : IDisposable
     public bool FixTerms => settings.Flag(FixTermsKey, true);
     public bool VoiceEdit => settings.Flag(VoiceEditKey, true);
     public bool AppToneEnabled => settings.Flag(AppToneKey, true);
+    public bool HistoryEnabled => settings.Flag(HistoryKey, true);
+
+    /// <summary>
+    /// 「選一段字、用說的改」不能用的原因；null 是能用（§5，同 Mac 的 DictationEditor.unavailableReason）：
+    /// 跟潤飾不一樣，命令列工具（agy、Claude Code、Codex）也可以（使用者 12-20 定：選字改寫是特地叫的，等久一點可以接受）
+    /// </summary>
+    public string? EditUnavailable
+    {
+        get
+        {
+            var provider = settings.Provider;
+            if (!provider.UsesApiKey() && !provider.IsCli()) return L.T("先在整理工具設定 AI 服務");
+            return settings.SummarizerProblem is { Kind: not SummarizerProblemKind.Paused } ? L.T("先在整理工具設定 AI 服務") : null;
+        }
+    }
+
+    /// <summary>改寫最多等多久：API 金鑰 12 秒、命令列工具 30 秒（同 Mac）；逾時會停掉那個程序</summary>
+    TimeSpan EditTimeout => settings.Provider.IsCli() ? DictationTiming.EditCliTimeout : DictationTiming.EditTimeout;
     /// <summary>這次是「選了字、用說的改」：提示框說「說要怎麼改選取的字」「改寫中…」</summary>
     public bool Editing { get { lock (gate) return session?.EditTarget is not null; } }
 
@@ -428,7 +452,7 @@ public sealed class DictationService : IDisposable
             var (editTarget, target) = await ContextOf(s);
             if (editTarget is not null)
             {
-                result = await DeliverEdit(s, editTarget, text, language) with { Recognized = recognized, Fixed = fixedText, FinalSeconds = finalSeconds };
+                result = await DeliverEdit(s, editTarget, text, language, target) with { Recognized = recognized, Fixed = fixedText, FinalSeconds = finalSeconds };
                 return;
             }
             var polished = false;
@@ -446,6 +470,7 @@ public sealed class DictationService : IDisposable
                 else polishFailed = true;
             }
             LastResult = text;
+            Record(text, recognized, target, DictationHistory.Kind.Dictation);
             if (s.Paste)
             {
                 var pasted = await output.Paste(text);
@@ -482,18 +507,19 @@ public sealed class DictationService : IDisposable
     }
 
     /// <summary>選了字：說的話當修改要求，AI 改好貼上取代選取的文字；失敗就什麼都不打，原文不動（§5，同 Mac 的 deliverEdit）</summary>
-    async Task<Result> DeliverEdit(Session s, string selection, string instruction, MeetingLanguage language)
+    async Task<Result> DeliverEdit(Session s, string selection, string instruction, MeetingLanguage language, AppTone.Target? target)
     {
         lock (gate) s.Phase = Phase.Polishing;
         Changed?.Invoke();
         var (system, prompt) = DictationPrompt.BuildEdit(selection, instruction, Terms(), language == MeetingLanguage.Zh, settings.SimplifiedChinese(language));
-        var json = await Generate("edit", system, prompt, DictationTiming.EditTimeout);
+        var json = await Generate("edit", system, prompt, EditTimeout);
         if ((json is null ? null : DictationPrompt.ReadEdit(json, selection, instruction)) is not { } edited)
         {
             Show(L.T("改寫失敗，原文沒動"));
             return new Result("", s.Ended.Elapsed.TotalSeconds, null, false, true) { Edited = true };
         }
         LastResult = edited;
+        Record(edited, instruction, target, DictationHistory.Kind.Edit);
         if (s.Paste && await output.Paste(edited) != DictationOutputResult.Pasted) Show(L.T("已複製，按 Ctrl+V 貼上"));
         return new Result(edited, s.Ended.Elapsed.TotalSeconds, null, true) { Edited = true };
     }
@@ -528,7 +554,7 @@ public sealed class DictationService : IDisposable
         }
     }
 
-    /// <summary>按下那一刻的前景程式與選取的文字；選取只在「選一段字、用說的改」開著、AI 能用、不超過 4000 字時算（同 Mac）</summary>
+    /// <summary>按下那一刻的前景程式與選取的文字；選取只在「選一段字、用說的改」開著、改寫能用、不超過 4000 字時算（同 Mac）</summary>
     void ReadContext(Session s, string? debugSelection, AppTone.Target? debugApp)
     {
         AppTone.Target? app = null;
@@ -537,7 +563,7 @@ public sealed class DictationService : IDisposable
         {
             app = debugApp ?? context?.Foreground();
             if (debugSelection is not null) selection = debugSelection;
-            else if (VoiceEdit && PolishUnavailable is null && context?.Selection() is { Length: > 0 and <= DictationPrompt.MaxSelection } selected)
+            else if (VoiceEdit && EditUnavailable is null && context?.Selection() is { Length: > 0 and <= DictationPrompt.MaxSelection } selected)
                 selection = selected;
         }
         catch (Exception e)
@@ -550,6 +576,14 @@ public sealed class DictationService : IDisposable
             s.EditTarget = selection;
         }
         if (selection is not null) Changed?.Invoke();
+    }
+
+    /// <summary>打出去的字記進語音輸入紀錄（設定關掉就不記；heard：原本聽到的，改寫時是說的修改要求）</summary>
+    void Record(string text, string heard, AppTone.Target? target, DictationHistory.Kind kind)
+    {
+        if (History is null || !HistoryEnabled) return;
+        try { History.Add(text, heard, target?.Name, kind); }
+        catch (Exception e) { Log.Error($"dictation history failed: {e.GetType().Name}"); }
     }
 
     /// <summary>收尾時拿按下那一刻讀到的；讀太久（程式沒回應）就當沒選字、認不出程式</summary>

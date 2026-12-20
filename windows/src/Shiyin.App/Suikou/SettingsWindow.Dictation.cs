@@ -93,17 +93,23 @@ public sealed partial class SettingsWindow
         column.Children.Add(polish);
         column.Children.Add(Note(unavailable ?? L.T("刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。")));
 
-        // 4. 選一段字用說的改、看程式調語氣：都要 AI，不能用時灰掉；照詞彙表修詞在本機做（§5，同 Mac 的順序與文字）
-        var voiceEdit = Ui.Toggle(L.T("選一段字，用說的改"), unavailable is null && service.VoiceEdit, on => S.Set(DictationService.VoiceEditKey, on));
-        voiceEdit.IsEnabled = unavailable is null;
+        // 4. 選一段字用說的改（命令列工具也可以）、看程式調語氣（要 API 金鑰）：不能用時灰掉並說原因；照詞彙表修詞在本機做（§5，同 Mac 的順序與文字）
+        var editUnavailable = service.EditUnavailable;
+        var voiceEdit = Ui.Toggle(L.T("選一段字，用說的改"), editUnavailable is null && service.VoiceEdit, on => S.Set(DictationService.VoiceEditKey, on));
+        voiceEdit.IsEnabled = editUnavailable is null;
         column.Children.Add(voiceEdit);
-        column.Children.Add(Note(L.T("先選好文字再按快捷鍵，說「改正式一點」「翻成英文」「縮短一點」，改好直接取代。用 AI 潤飾同一個服務。")));
+        column.Children.Add(Note(editUnavailable ?? L.T("先選好文字再按快捷鍵，說「改正式一點」「翻成英文」「縮短一點」，改好直接取代。用「整理工具」設定的 AI 服務；命令列工具（例如 agy）也可以，但每次要等 15 秒左右。")));
         var appTone = Ui.Toggle(L.T("看 App 調整語氣"), unavailable is null && service.AppToneEnabled, on => S.Set(DictationService.AppToneKey, on));
         appTone.IsEnabled = unavailable is null;
         column.Children.Add(appTone);
         column.Children.Add(Note(L.T("潤飾時，在 LINE、Slack 這類聊天 App 保持口語，在郵件寫得正式，在文件用書面語，在終端機和寫程式的 App 保留原樣。")));
         column.Children.Add(Ui.Toggle(L.T("照詞彙表修正專有名詞和英文詞"), service.FixTerms, on => S.Set(DictationService.FixTermsKey, on)));
         column.Children.Add(Note(L.T("聽成同音字的詞照「詞彙」頁改回來（例如四件會改成四健會），英文詞改回常見寫法（comit 改成 commit、line 改成 LINE）。在這台電腦上做，不用 AI。")));
+
+        // 5. 語音輸入紀錄（§6，同 Mac）：開關、說明、「打開紀錄」
+        column.Children.Add(Ui.Toggle(L.T("留語音輸入紀錄"), service.HistoryEnabled, on => S.Set(DictationService.HistoryKey, on)));
+        column.Children.Add(Note(L.F("打出去的字留 %@ 天，可以搜尋、再複製。只存在這台電腦。", DictationHistory.KeepDays)));
+        column.Children.Add(Ui.Row(8, Ui.Button(L.T("打開紀錄"), dictation.ShowHistory)));
         return column;
 
         // 掛鉤的執行緒池送來：排回 UI 執行緒

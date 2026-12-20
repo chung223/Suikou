@@ -51,8 +51,10 @@ public static class DictationTiming
     public static readonly TimeSpan FinalWait = TimeSpan.FromSeconds(3);
     /// <summary>潤飾最多等 6 秒，沒好就打原文</summary>
     public static readonly TimeSpan PolishTimeout = TimeSpan.FromSeconds(6);
-    /// <summary>選了字、用說的改：AI 改寫最多等 12 秒（同 Mac 的 DictationEditor），沒好就什麼都不打</summary>
+    /// <summary>選了字、用說的改：API 金鑰最多等 12 秒（同 Mac 的 DictationEditor），沒好就什麼都不打</summary>
     public static readonly TimeSpan EditTimeout = TimeSpan.FromSeconds(12);
+    /// <summary>改寫用命令列工具（agy、Claude Code、Codex）最多等 30 秒：Mac 12-20 實測經整理工具叫 agy 一次 13～18 秒，20 秒會逾時（同 Mac）</summary>
+    public static readonly TimeSpan EditCliTimeout = TimeSpan.FromSeconds(30);
     /// <summary>收尾時等按下那一刻讀的選取、前景程式最多 1.5 秒（UI Automation 碰到沒回應的程式會卡）</summary>
     public static readonly TimeSpan ContextWait = TimeSpan.FromSeconds(1.5);
     /// <summary>貼上後過多久把剪貼簿換回原本的內容</summary>

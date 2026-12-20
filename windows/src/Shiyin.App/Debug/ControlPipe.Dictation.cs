@@ -17,17 +17,42 @@ namespace Shiyin.App.Debug;
 /// </summary>
 public static partial class ControlPipe
 {
+    /// <summary>視窗裡所有捲得動的地方（snapxaml …-end 用）</summary>
+    static IEnumerable<Microsoft.UI.Xaml.Controls.ScrollViewer> Scrollers(Microsoft.UI.Xaml.DependencyObject root)
+    {
+        for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is Microsoft.UI.Xaml.Controls.ScrollViewer viewer) yield return viewer;
+            foreach (var deeper in Scrollers(child)) yield return deeper;
+        }
+    }
+
     /// <summary>
-    /// snapxaml main|settings|island &lt;輸出.png&gt;：視窗的內容自己畫成圖（RenderTargetBitmap，標題列不在裡面）。
+    /// snapxaml main|settings|island|history[-end] &lt;輸出.png&gt;：視窗的內容自己畫成圖（RenderTargetBitmap，標題列不在裡面）。
     /// 遠端桌面斷線時 PrintWindow 截到的內容是一片白，這個還畫得出來（隨口外觀的截圖驗收，docs/dictation.md §12）
     /// </summary>
     static JsonNode SnapXaml(string which, string path)
     {
         var app = (App)Microsoft.UI.Xaml.Application.Current;
-        Microsoft.UI.Xaml.Window? window = which switch { "main" => app.Main, "settings" => app.Settings, "island" => app.Island, _ => null };
+        // 名稱後面加 -end：先把捲得動的地方捲到底再截（看設定頁下半段）
+        var toEnd = which.EndsWith("-end", StringComparison.Ordinal);
+        if (toEnd) which = which[..^4];
+        Microsoft.UI.Xaml.Window? window = which switch
+        {
+            "main" => app.Main, "settings" => app.Settings, "island" => app.Island,
+            "history" => DictationHost.Current?.HistoryWindow,   // 語音輸入紀錄（先 dictatehistory open）
+            _ => null,
+        };
         if (window?.Content is not Microsoft.UI.Xaml.UIElement content) return new JsonObject { ["error"] = $"no {which} window" };
         return Later(async () =>
         {
+            if (toEnd)
+            {
+                foreach (var viewer in Scrollers(content).Where(v => v.ScrollableHeight > 0))
+                    viewer.ChangeView(null, viewer.ScrollableHeight, null, disableAnimation: true);
+                await Task.Delay(400);
+            }
             var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
             await bitmap.RenderAsync(content);
             var pixels = await bitmap.GetPixelsAsync();
@@ -50,6 +75,22 @@ public static partial class ControlPipe
     static JsonNode? Dictation(AppHost host, string[] args)
     {
         if (args is ["snapxaml", var snapWhich, var snapPath]) return SnapXaml(snapWhich, snapPath);
+        // dictatehistory open|clear|<輸出.json>：打開紀錄視窗、清掉紀錄、把紀錄寫成檔（§6 的驗證）
+        if (args is ["dictatehistory", var historyArg])
+        {
+            if (DictationHost.Current is not { } dictationHost) return new JsonObject { ["error"] = "dictation not started" };
+            switch (historyArg)
+            {
+                case "open": dictationHost.ShowHistory(); return Ok;
+                case "clear": dictationHost.History.Clear(); return Ok;
+            }
+            var entries = new JsonArray();
+            foreach (var e in dictationHost.History.Entries)
+                entries.Add(new JsonObject { ["kind"] = e.Kind.ToString().ToLowerInvariant(), ["text"] = e.Text, ["heard"] = e.Heard, ["app"] = e.App, ["date"] = e.Date.ToString("O") });
+            var historyJson = new JsonObject { ["count"] = entries.Count, ["entries"] = entries };
+            File.WriteAllText(historyArg, historyJson.ToJsonString(Pretty));
+            return historyJson;
+        }
         // dictatecontext：現在的前景程式、選取的文字（驗證 UI Automation 讀選取，§5）
         if (args is ["dictatecontext", ..])
         {

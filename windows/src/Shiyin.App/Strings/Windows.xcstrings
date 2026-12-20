@@ -52,6 +52,23 @@
         }
       }
     },
+    "%@ 筆，只留最近 %@ 天，只存在這台電腦": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ items, kept for %@ days on this PC only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 笔，只留最近 %@ 天，只存在这台电脑"
+          }
+        }
+      }
+    },
     "%@失敗（錯誤代碼 %@）": {
       "extractionState": "manual",
       "localizations": {
@@ -1548,19 +1565,19 @@
         }
       }
     },
-    "先選好文字再按快捷鍵，說「改正式一點」「翻成英文」「縮短一點」，改好直接取代。用 AI 潤飾同一個服務。": {
+    "先選好文字再按快捷鍵，說「改正式一點」「翻成英文」「縮短一點」，改好直接取代。用「整理工具」設定的 AI 服務；命令列工具（例如 agy）也可以，但每次要等 15 秒左右。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select text, press the shortcut and say \"make it more formal\", \"translate to English\" or \"shorten it\". The result replaces the selection. Uses the same AI service as polish."
+            "value": "Select text, press the shortcut and say \"make it more formal\", \"translate to English\" or \"shorten it\". The result replaces the selection. Uses the AI service set in Summarizer; command-line tools such as agy work too but take about 15 seconds."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先选好文字再按快捷键，说“改正式一点”“翻成英文”“缩短一点”，改好直接取代。用 AI 润饰同一个服务。"
+            "value": "先选好文字再按快捷键，说“改正式一点”“翻成英文”“缩短一点”，改好直接取代。用“整理工具”设置的 AI 服务；命令行工具（例如 agy）也可以，但每次要等 15 秒左右。"
           }
         }
       }
@@ -1595,6 +1612,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "全局快捷键 Ctrl+Alt+Shift+R：在其他 app 里也能开始或停止录音"
+          }
+        }
+      }
+    },
+    "全部清除…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear All…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部清除…"
           }
         }
       }
@@ -2784,6 +2818,23 @@
         }
       }
     },
+    "打出去的字留 %@ 天，可以搜尋、再複製。只存在這台電腦。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keeps what you dictated for %@ days so you can search and copy it again. Stored on this PC only."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打出去的字留 %@ 天，可以搜索、再复制。只存在这台电脑。"
+          }
+        }
+      }
+    },
     "打字": {
       "extractionState": "manual",
       "localizations": {
@@ -2814,6 +2865,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开 PowerShell，粘贴这一行安装："
+          }
+        }
+      }
+    },
+    "打開紀錄": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open History"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开记录"
           }
         }
       }
@@ -2882,6 +2950,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "找不到这个文件夹"
+          }
+        }
+      }
+    },
+    "找到 %@ 筆": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找到 %@ 笔"
           }
         }
       }
@@ -3663,6 +3748,23 @@
         }
       }
     },
+    "搜尋說過的話": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search what you said"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索说过的话"
+          }
+        }
+      }
+    },
     "搜尋逐字稿時跳到下一個、上一個（也可以按 Enter、Shift+Enter）": {
       "extractionState": "manual",
       "localizations": {
@@ -3727,6 +3829,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "改写失败，原文没动"
+          }
+        }
+      }
+    },
+    "改寫：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改写：%@"
           }
         }
       }
@@ -4836,6 +4955,40 @@
         }
       }
     },
+    "清除全部語音輸入紀錄？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear all dictation history?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除全部语音输入记录？"
+          }
+        }
+      }
+    },
+    "清除後找不回來。已經打出去的字不受影響。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can't be undone. Text you already typed stays where it is."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除后找不回来。已经打出去的字不受影响。"
+          }
+        }
+      }
+    },
     "潤飾失敗，已輸入原文": {
       "extractionState": "manual",
       "localizations": {
@@ -4951,6 +5104,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "用%@重新转写这场会议"
+          }
+        }
+      }
+    },
+    "用語音輸入打出去的字會留在這裡 %@ 天。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text you dictate stays here for %@ days."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用语音输入打出去的字会留在这里 %@ 天。"
+          }
+        }
+      }
+    },
+    "留語音輸入紀錄": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep dictation history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留语音输入记录"
           }
         }
       }
@@ -5278,6 +5465,23 @@
         }
       }
     },
+    "紀錄關著，新的語音輸入不會記下來。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History is off. New dictation isn't saved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录关着，新的语音输入不会记下来。"
+          }
+        }
+      }
+    },
     "編輯這一條": {
       "extractionState": "manual",
       "localizations": {
@@ -5489,6 +5693,23 @@
         }
       }
     },
+    "複製原本聽到的": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy what was heard"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制原本听到的"
+          }
+        }
+      }
+    },
     "複製會議紀錄：Markdown": {
       "extractionState": "manual",
       "localizations": {
@@ -5604,6 +5825,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "语音输入"
+          }
+        }
+      }
+    },
+    "語音輸入紀錄": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation History"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音输入记录"
+          }
+        }
+      }
+    },
+    "語音輸入紀錄…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation History…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音输入记录…"
           }
         }
       }
@@ -6658,6 +6913,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "选一段字，用说的改"
+          }
+        }
+      }
+    },
+    "還沒有紀錄": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing here yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有记录"
           }
         }
       }
