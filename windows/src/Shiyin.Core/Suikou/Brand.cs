@@ -28,6 +28,8 @@ public static partial class Brand
     public static readonly bool CheckUpstreamUpdates = false;
     /// <summary>不送匿名使用統計（§0、§9）：就算建置時帶了統計網址也不送</summary>
     public static readonly bool SendUsageStats = false;
+    /// <summary>「回報問題」會開原作者 GitHub 的 issue：分支版先拿掉（設定的按鈕、使用說明那一條）</summary>
+    public static readonly bool ProblemReport = false;
 
     public const string NameZh = "隨口", NameHans = "随口", NameEn = "Suikou";   // l10n-skip
 

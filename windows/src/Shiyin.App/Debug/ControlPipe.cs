@@ -99,6 +99,8 @@ public static partial class ControlPipe
         if (SharedFolderCommand(host, main, args) is { } sharedFolder) return sharedFolder;
         // 動態、公告（M§123.5、design-windows §11.73）
         if (Activity(host, main, args) is { } activity) return activity;
+        // 隨口的語音輸入（docs/dictation.md §10）
+        if (Dictation(host, args) is { } dictation) return dictation;
         switch (args.FirstOrDefault())
         {
             case "state": return State(host, main);
@@ -761,6 +763,7 @@ public static partial class ControlPipe
         {
             ["version"] = host.Version,
             ["home"] = host.Paths.Home,
+            ["dictation"] = Shiyin.Suikou.DictationHost.Current is { } dictation ? DictationState(dictation) : null,   // 隨口
             ["selection"] = main?.State.Selection,
             // 多選、清空垃圾桶、分割會議（M§62、§64）：對話框開著時是要處理的那幾場、那一句
             ["multiSelected"] = new JsonArray([.. (main?.State.MultiSelected ?? []).Select(x => (JsonNode)x)]),

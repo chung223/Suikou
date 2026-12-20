@@ -219,6 +219,7 @@ public interface ILiveTranscriber : IDisposable
 public sealed class LiveTranscriber : ILiveTranscriber
 {
     readonly SenseVoiceRecognizer recognizer;
+    readonly bool ownsRecognizer;
     readonly VoiceActivityDetector vad;
     readonly AutoGain gain;
     readonly object gate = new();
@@ -243,9 +244,16 @@ public sealed class LiveTranscriber : ILiveTranscriber
     public TimeSpan VolatileInterval { get; init; } = TimeSpan.FromMilliseconds(400);
 
     public LiveTranscriber(SenseVoiceModels models, MeetingLanguage language, VadOptions? options = null)
+        : this(new SenseVoiceRecognizer(models, language, 2), true, models, options) { }
+
+    /// <summary>隨口的語音輸入：用先載入好、一直留著的辨識器（每次按快捷鍵才載入要 1 秒多），Dispose 時不釋放它</summary>
+    public LiveTranscriber(SenseVoiceRecognizer shared, SenseVoiceModels models, VadOptions? options = null) : this(shared, false, models, options) { }
+
+    LiveTranscriber(SenseVoiceRecognizer recognizer, bool ownsRecognizer, SenseVoiceModels models, VadOptions? options)
     {
         options ??= new VadOptions();
-        recognizer = new SenseVoiceRecognizer(models, language, 2);
+        this.recognizer = recognizer;
+        this.ownsRecognizer = ownsRecognizer;
         vad = Vad.Create(models.Vad, threshold: options.Threshold);
         gain = options.MakeGain();
         worker = new Thread(Loop) { IsBackground = true, Name = "live-transcriber", Priority = ThreadPriority.BelowNormal };
@@ -269,7 +277,7 @@ public sealed class LiveTranscriber : ILiveTranscriber
     public void Dispose()
     {
         if (worker.IsAlive) Finish();
-        recognizer.Dispose();
+        if (ownsRecognizer) recognizer.Dispose();
         vad.Dispose();
     }
 

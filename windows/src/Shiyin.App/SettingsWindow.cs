@@ -21,7 +21,7 @@ namespace Shiyin.App;
 /// 設定視窗（R108、M§82、design-windows §11.41）：左邊導覽（NavigationView）十一頁分四組、上方搜尋，右邊那一頁（標題、捲動的內容）。
 /// 原本四頁的段落照搬（R108.6），設定存在 SHIYIN_HOME\settings.json，改了馬上生效；上次停在哪一頁存在 settingsPage
 /// </summary>
-public sealed class SettingsWindow : Window
+public sealed partial class SettingsWindow : Window
 {
     readonly AppHost host;
     readonly NavigationView nav;
@@ -126,6 +126,7 @@ public sealed class SettingsWindow : Window
             AccountSignIn.Changed -= AccountChanged;
             if (updaterChanged is not null) host.Updater!.Changed -= updaterChanged;
         };
+        WatchDictation();   // 隨口
         Show();
     }
 
@@ -138,6 +139,7 @@ public sealed class SettingsWindow : Window
         "provider" => ("\uE8BD", 0x7B49C9, 0xA585E8),        // Message（同引導的「整理成紀錄」）；Mac sparkles、紫
         "templates" => ("\uE8A5", 0xC0650E, 0xF5A04D),       // Document；doc.text.fill、橘
         "recording" => ("\uE720", 0xD13438, 0xF06A6A),       // Microphone；mic.fill、紅
+        "dictation" => ("\uE765", 0xA9735C, 0xC68E76),       // KeyboardClassic；keyboard.fill、陶土（隨口的語音輸入）
         "transcription" => ("\uE9D9", 0x1F6FD8, 0x5C9BF5),   // Diagnostic（波形）；waveform、藍
         "models" => ("\uEDA2", 0x6E7079, 0xA3A5AD),          // HardDrive；internaldrive.fill、灰
         "speakers" => ("\uE716", 0x0E8A8F, 0x3CC4C9),        // People；person.2.fill、青
@@ -242,6 +244,7 @@ public sealed class SettingsWindow : Window
         // 範本原本在整理工具的下面（R44.5、D110），R108.3 自己一頁
         "templates" => Ui.Card(Templates()),
         "recording" => Ui.Column(16, Section(L.T("錄音來源"), RecordingSource()), Section(L.T("提醒與快捷鍵"), Alerts())),
+        "dictation" => Ui.Card(DictationPage()),   // 隨口：語音輸入（Suikou/SettingsWindow.Dictation.cs）
         "transcription" => Ui.Column(16, Section(L.T("轉錄"), Transcription()), Section(L.T("語言"), Languages())),
         // 模型清單原本在「錄音與轉錄 → 轉錄」、儲存空間原本在「進階」
         "models" => MediaToolSection() is { } tool
@@ -1409,7 +1412,7 @@ public sealed class SettingsWindow : Window
         else update.Children.Add(Note(L.T("這個版本沒有更新金鑰（開發版），不會檢查更新。")));
         column.Children.Add(Section(L.T("更新"), update));
         column.Children.Add(Section(L.T("其他"),
-            Ui.Button(L.T("回報問題…"), () => App.Current.ShowReport()),
+            Shiyin.Suikou.Brand.ProblemReport ? Ui.Button(L.T("回報問題…"), () => App.Current.ShowReport()) : new Border { Visibility = Visibility.Collapsed },
             Ui.Button(L.T("關於拾音"), () => App.Current.ShowAbout())));
         return column;
     }

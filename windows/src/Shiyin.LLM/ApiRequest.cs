@@ -24,6 +24,8 @@ public static class ApiRequest
     public static double MaxRetryAfterSeconds { get; set; } = 60;
     /// <summary>重試時寫一行 log（這個專案沒有 Log，AppHost 接到 Services 的 Log.Info）；只寫狀態碼、次數、秒數</summary>
     public static Action<string>? LogInfo { get; set; }
+    /// <summary>隨口的語音輸入潤飾：這次（含 await 下去的呼叫）網路錯誤、伺服器忙都不重試，6 秒內沒好就打原文</summary>
+    public static readonly AsyncLocal<bool> NoRetry = new();
 
     /// <summary>送出請求，HTTP 狀態不是 200 時丟出看得懂的錯誤</summary>
     public static async Task<JsonObject> Send(HttpClient http, Func<HttpRequestMessage> request, string provider, CancellationToken cancel)
@@ -60,7 +62,7 @@ public static class ApiRequest
             }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
             {
-                if (!networkRetried && IsRetryable(e))
+                if (!networkRetried && !NoRetry.Value && IsRetryable(e))
                 {
                     networkRetried = true;
                     LogInfo?.Invoke($"API request retry after network error {e.GetType().Name}");
@@ -74,7 +76,7 @@ public static class ApiRequest
                 var data = await message.Content.ReadAsByteArrayAsync(cancel);
                 var result = Parse(data, (int)message.StatusCode);
                 // 429 是帳戶沒有額度時，等多久都不會好，不重試；伺服器自己的錯誤（有 kind，例如額度用完）是它的答覆，也不重試
-                if (busyRetries < busyLimit && RetryableStatuses.Contains(result.Status) && !IsNoCredit(result) && !HasServerKind(result))
+                if (busyRetries < busyLimit && !NoRetry.Value && RetryableStatuses.Contains(result.Status) && !IsNoCredit(result) && !HasServerKind(result))
                 {
                     // 伺服器說要等更久時照它的（最多 MaxRetryAfterSeconds）
                     var header = message.Headers.TryGetValues("retry-after", out var values) ? values.FirstOrDefault() : null;
@@ -112,7 +114,7 @@ public static class ApiRequest
             catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
             {
-                if (!networkRetried && IsRetryable(e))
+                if (!networkRetried && !NoRetry.Value && IsRetryable(e))
                 {
                     networkRetried = true;
                     LogInfo?.Invoke($"API stream retry after network error {e.GetType().Name}");
@@ -148,7 +150,7 @@ public static class ApiRequest
                 }
                 // 不是串流：讀完整個回應，照 Fetch 的規則處理
                 var result = Parse(await message.Content.ReadAsByteArrayAsync(linked.Token), status);
-                if (busyRetries < busyLimit && RetryableStatuses.Contains(result.Status) && !IsNoCredit(result) && !HasServerKind(result))
+                if (busyRetries < busyLimit && !NoRetry.Value && RetryableStatuses.Contains(result.Status) && !IsNoCredit(result) && !HasServerKind(result))
                 {
                     var header = message.Headers.TryGetValues("retry-after", out var values) ? values.FirstOrDefault() : null;
                     var asked = double.TryParse(header, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds)

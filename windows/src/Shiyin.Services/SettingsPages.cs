@@ -14,16 +14,17 @@ public static class SettingsPages
     /// <summary>側欄的四組（組和組之間有分隔線）</summary>
     public static readonly IReadOnlyList<IReadOnlyList<string>> Groups =
     [
-        ["provider", "templates"], ["recording", "transcription", "models"], ["speakers", "glossary"], ["general", "ai", "enterprise", "status"],
+        ["provider", "templates"], ["recording", "dictation", "transcription", "models"], ["speakers", "glossary"], ["general", "ai", "enterprise", "status"],
     ];
 
-    /// <summary>十一頁照側欄的順序（控制通道的 0～10 是這個順序）</summary>
-    public static readonly IReadOnlyList<string> All = [.. Groups.SelectMany(g => g)];
+    /// <summary>十一頁照側欄的順序（控制通道的 0～10 是這個順序）；隨口的「語音輸入」同 Mac 接在最後（11），原本的編號不變</summary>
+    public static readonly IReadOnlyList<string> All = [.. Groups.SelectMany(g => g).Where(id => id != "dictation"), "dictation"];
 
     public static string Title(string id) => id switch
     {
         "templates" => MeetingLanguages.Ui("範本", "Templates"),
         "recording" => MeetingLanguages.Ui("錄音", "Recording"),
+        "dictation" => L.T("語音輸入"),   // 隨口（docs/dictation.md §8）
         "transcription" => MeetingLanguages.Ui("轉錄", "Transcription"),   // 「轉錄」在別處是動詞（Transcribing）
         "models" => L.T("模型與空間"),
         "speakers" => MeetingLanguages.Ui("說話者", "Speakers"),
@@ -47,6 +48,8 @@ public static class SettingsPages
             "Claude", "Codex", "Antigravity", "ChatGPT", "OpenAI", "Gemini", "Anthropic", "API key",
         ],
         "templates" => [L.T("要產生的段落"), L.T("自訂段落"), L.T("設為預設範本")],
+        // 隨口：不放「快捷鍵」（搜尋「快捷鍵」只找到錄音頁，同 Mac 的測試）
+        "dictation" => [L.T("語音輸入"), L.T("聽寫"), L.T("打字"), "dictation", "voice typing"],
         "recording" =>
         [
             L.T("錄音來源"), L.T("麥克風"), L.T("麥克風權限設定"), L.T("偵測到線上會議時提醒錄音"), L.T("會議結束時自動停止錄音"),

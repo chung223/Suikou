@@ -18,15 +18,18 @@ public sealed class SettingsPagesTests
         // 代號、順序、分組照 Mac 的 SettingsPage（Sources/Shiyin/Views/SettingsView.swift）
         // Windows 的 git 取出 .swift 時換行是 CRLF（.gitattributes 只把 .cs 固定成 LF），下面的正規表示式照 LF 寫
         var swift = File.ReadAllText(Repo("Sources", "Shiyin", "Views", "SettingsView.swift")).Replace("\r\n", "\n");
-        var cases = Regex.Match(swift, @"enum SettingsPage[^{]*\{\s*case ([a-z, ]+)\n").Groups[1].Value.Split(',', StringSplitOptions.TrimEntries);
+        // 隨口：Mac 的語音輸入另起一行 case dictation（接在最後）；側欄分組隨口與拾音不同時寫成 Brand.isSuikou ? [隨口] : [拾音]，這裡比拾音那組
+        var body = Regex.Match(swift, @"enum SettingsPage[^{]*\{(.*?)\n\n", RegexOptions.Singleline).Groups[1].Value;
+        var cases = Regex.Matches(body, @"^\s*case ([a-z, ]+)$", RegexOptions.Multiline).SelectMany(m => m.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries)).ToList();
         Assert.Equal(cases, SettingsPages.All);
-        var groups = Regex.Match(swift, @"static let groups: \[\[SettingsPage\]\] = \[(.*?)\]\n", RegexOptions.Singleline).Groups[1].Value;
+        var groups = Regex.Match(swift, @"static let groups: \[\[SettingsPage\]\] = \[(.*?)\][ \t]*(//[^\n]*)?\n", RegexOptions.Singleline).Groups[1].Value;
+        groups = Regex.Replace(groups, @"Brand\.isSuikou \? \[[^\]]*\] : ", "");
         var macGroups = Regex.Matches(groups, @"\[([^\]]*)\]").Select(m => Regex.Matches(m.Groups[1].Value, @"\.(\w+)").Select(x => x.Groups[1].Value).ToList()).ToList();
         Assert.Equal(4, macGroups.Count);
         Assert.Equal(macGroups, SettingsPages.Groups.Select(g => g.ToList()).ToList());
         Assert.Contains("static let storageKey = \"settingsPage\"", swift);
         Assert.Equal("settingsPage", AppSettings.SettingsPageKey);
-        Assert.Equal(["整理工具", "範本", "錄音", "轉錄", "模型與空間", "說話者", "詞彙表", "一般", "AI 工具", "帳號", "檢查與更新"],
+        Assert.Equal(["整理工具", "範本", "錄音", "轉錄", "模型與空間", "說話者", "詞彙表", "一般", "AI 工具", "帳號", "檢查與更新", "語音輸入"],
             SettingsPages.All.Select(SettingsPages.Title));
     }
 
@@ -59,9 +62,12 @@ public sealed class SettingsPagesTests
             + File.ReadAllText(Repo("windows", "src", "Shiyin.App", "AccountViews.cs"))
             + File.ReadAllText(Repo("windows", "src", "Shiyin.Services", "EnterpriseServer.cs"))
             + File.ReadAllText(Repo("windows", "src", "Shiyin.Services", "ModelStore.cs"))
-            + File.ReadAllText(Repo("windows", "src", "Shiyin.App", "Views", "GlossaryPage.cs"));
+            + File.ReadAllText(Repo("windows", "src", "Shiyin.App", "Views", "GlossaryPage.cs"))
+            + File.ReadAllText(Repo("windows", "src", "Shiyin.App", "Suikou", "SettingsWindow.Dictation.cs"));
+        // 隨口的語音輸入頁：「聽寫」「打字」是 docs/dictation.md §8 指定的常用說法，不是頁面上的字（同 API key、MCP）
+        string[] synonyms = ["聽寫", "打字"];
         foreach (var id in SettingsPages.All)
-            foreach (var keyword in SettingsPages.Keywords(id).Where(k => k.Any(c => c >= 0x3000)))
+            foreach (var keyword in SettingsPages.Keywords(id).Where(k => k.Any(c => c >= 0x3000) && !synonyms.Contains(k)))
                 Assert.True(source.Contains($"\"{keyword}\"", StringComparison.Ordinal), $"{id}: {keyword}");
     }
 
@@ -75,7 +81,7 @@ public sealed class SettingsPagesTests
         {
             L.Use(table, plurals);
             Assert.Equal(["Summarizer", "Templates", "Recording", "Transcription", "Models & Storage", "Speakers", "Glossary", "General", "AI Tools",
-                          "Account", "Status & Updates"], SettingsPages.All.Select(SettingsPages.Title));
+                          "Account", "Status & Updates", "Dictation"], SettingsPages.All.Select(SettingsPages.Title));
             // 英文介面每個關鍵字都有英文（沒有中文字）
             foreach (var id in SettingsPages.All)
                 Assert.All(SettingsPages.Keywords(id), k => Assert.DoesNotContain(k, c => c >= 0x3000));
@@ -93,7 +99,8 @@ public sealed class SettingsPagesTests
         Assert.Equal("models", SettingsPages.Resolve(" Models "));
         Assert.Equal("provider", SettingsPages.Resolve("0"));
         Assert.Equal("status", SettingsPages.Resolve("10"));
-        Assert.Null(SettingsPages.Resolve("11"));
+        Assert.Equal("dictation", SettingsPages.Resolve("11"));   // 隨口的「語音輸入」同 Mac 接在最後
+        Assert.Null(SettingsPages.Resolve("12"));
         Assert.Null(SettingsPages.Resolve("-1"));
         // 4.8 以前的四頁
         Assert.Equal("provider", SettingsPages.Resolve("provider"));

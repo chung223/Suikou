@@ -106,6 +106,11 @@ public sealed class App : Application, Microsoft.UI.Xaml.Markup.IXamlMetadataPro
         // 對比主題（高對比）：不要讓 WinUI 自動在字後面加底板、把字換成文字的顏色（預設 Auto）。拾音的顏色在對比主題時自己換成系統色
         //（Ui 的 Celadon、Secondary…，design-windows §11.3）；自動調整時選到的列、強調色的按鈕上每段字都是一塊黑底（2026-11-16 虛擬機「夜空」）
         HighContrastAdjustment = ApplicationHighContrastAdjustment.None;
+#if DEBUG
+        // 隨口：DEBUG 的 --set debugTheme=dark|light 讓整個程式用深色／淺色，不改 Windows 的設定也能截兩種畫面
+        if (args.Contains("debugTheme=dark")) RequestedTheme = ApplicationTheme.Dark;
+        else if (args.Contains("debugTheme=light")) RequestedTheme = ApplicationTheme.Light;
+#endif
         UnhandledException += (_, e) => { Log.Error($"unhandled: {e.Exception.GetType().Name}"); e.Handled = true; };
     }
 
@@ -153,6 +158,7 @@ public sealed class App : Application, Microsoft.UI.Xaml.Markup.IXamlMetadataPro
         main.Activate();
         host.Start();
         island = new IslandWindow(host);
+        Shiyin.Suikou.DictationHost.Start(host);   // 隨口：語音輸入
         BuildTray();
         if (!host.Settings.Flag(AppSettings.OnboardingKey, false)) ShowOnboarding();
         else if (!host.Settings.Flag(AppSettings.GuideKey, false))
@@ -631,6 +637,8 @@ public sealed class App : Application, Microsoft.UI.Xaml.Markup.IXamlMetadataPro
             }
         if (!host.Runner.IsBusy) menu.Items.Add(new MenuFlyoutItem { Text = L.T("目前沒有進行中的工作"), IsEnabled = false });
         menu.Items.Add(new MenuFlyoutSeparator());
+        // 隨口：把最後一次語音輸入的結果放進剪貼簿
+        if (Shiyin.Suikou.DictationHost.Current?.Service is { LastResult: { Length: > 0 } } dictation) menu.Items.Add(Ui.Item(L.T("複製上一次語音輸入"), () => dictation.CopyLast()));
         menu.Items.Add(Ui.Item(L.T("打開拾音"), ShowMain));
         menu.Items.Add(Ui.Item(L.T("使用說明"), ShowGuide));
         menu.Items.Add(Ui.Item(L.T("關於拾音"), ShowAbout));
@@ -669,6 +677,7 @@ public sealed class App : Application, Microsoft.UI.Xaml.Markup.IXamlMetadataPro
         host.Close();
         tray?.Dispose();
         island?.Close();
+        Shiyin.Suikou.DictationHost.Current?.Dispose();
         Exit();
     }
 }

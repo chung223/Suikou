@@ -188,6 +188,23 @@
         }
       }
     },
+    "AI 潤飾": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI polish"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 润饰"
+          }
+        }
+      }
+    },
     "AMD 顯示卡加速下載好了，重新開啟拾音後，轉錄就會用顯示卡": {
       "extractionState": "manual",
       "localizations": {
@@ -1514,6 +1531,23 @@
         }
       }
     },
+    "先在整理工具設定 AI 服務": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up an AI service in Summarizer first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先在整理工具设置 AI 服务"
+          }
+        }
+      }
+    },
     "內容太大，拾音雲端沒辦法處理": {
       "extractionState": "manual",
       "localizations": {
@@ -1663,6 +1697,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "切换记录、文字稿、提问"
+          }
+        }
+      }
+    },
+    "刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes filler words, adds punctuation, and fixes names using your glossary. Uses the AI service set in Summarizer; if it takes more than 6 seconds, the original text is typed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删赘字、补标点、照词汇表修正专有名词。用“整理工具”设置的 AI 服务，6 秒内没好就直接打原文。"
           }
         }
       }
@@ -2160,6 +2211,23 @@
         }
       }
     },
+    "在任何 App 按快捷鍵說話，字會打在游標的位置。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press the shortcut in any app and speak. The text is typed where your cursor is."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在任何 App 按快捷键说话，字会打在光标的位置。"
+          }
+        }
+      }
+    },
     "在打開的網頁登入，登入完會回到拾音": {
       "extractionState": "manual",
       "localizations": {
@@ -2483,6 +2551,23 @@
         }
       }
     },
+    "已複製，按 Ctrl+V 貼上": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied. Press Ctrl+V to paste."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制，按 Ctrl+V 粘贴"
+          }
+        }
+      }
+    },
     "已離開「%@」，你放的會議留在這台電腦的同名資料夾": {
       "extractionState": "manual",
       "localizations": {
@@ -2648,6 +2733,23 @@
         }
       }
     },
+    "恢復預設": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复默认"
+          }
+        }
+      }
+    },
     "成員看不到這個資料夾了，大家自己的會議留在自己的拾音裡。資料夾和你的會議留在這台電腦。": {
       "extractionState": "manual",
       "localizations": {
@@ -2661,6 +2763,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "成员看不到这个文件夹了，大家自己的会议留在自己的拾音里。文件夹和你的会议留在这台电脑。"
+          }
+        }
+      }
+    },
+    "打字": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打字"
           }
         }
       }
@@ -3374,6 +3493,23 @@
         }
       }
     },
+    "按住說話、放開結束；點一下則持續聽，再按一下結束。聽的時候按 Esc 取消。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to talk and release to finish, or tap once to keep listening and tap again to finish. Press Esc to cancel while listening."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住说话、放开结束；点一下则持续听，再按一下结束。听的时候按 Esc 取消。"
+          }
+        }
+      }
+    },
     "按側欄上方的「錄音」（Ctrl+R）開始錄；點按鈕旁的箭頭可以選錄音來源和麥克風，線上會議請選「麥克風＋電腦聲音（線上會議）」，對方的聲音也會錄進來。錄音畫面會寫出正在用哪一支麥克風，點一下可以換；藍牙耳機連著時 Windows 可能自動改用耳機的麥克風，拾音會提醒你。已經有錄音檔的話，拖進視窗、按「匯入」（Ctrl+O），或在檔案總管按右鍵用拾音開啟都可以。": {
       "extractionState": "manual",
       "localizations": {
@@ -3642,6 +3778,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "整理、提问、猜说话人时会把文字稿内容、你的笔记、词汇表和会议基本资料送到这台电脑上的服务（%@），不会离开电脑。录音文件不会送出。"
+          }
+        }
+      }
+    },
+    "整理中…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidying up…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理中…"
           }
         }
       }
@@ -4241,6 +4394,40 @@
         }
       }
     },
+    "正在下載語音辨識模型…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading the speech model…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载语音识别模型…"
+          }
+        }
+      }
+    },
+    "正在下載語音辨識模型… %lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading the speech model… %lld%%"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载语音识别模型… %lld%%"
+          }
+        }
+      }
+    },
     "正在傳另一場會議，等它完成再試一次": {
       "extractionState": "manual",
       "localizations": {
@@ -4394,6 +4581,23 @@
         }
       }
     },
+    "正在載入語音辨識模型…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading the speech model…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载语音识别模型…"
+          }
+        }
+      }
+    },
     "每一種東西都可以直接改：側欄的會議、資料夾、人物按右鍵，或滑鼠移上去時右邊的「⋯」；選到時按 Enter 或 F2 重新命名、按 Delete 刪除。會議紀錄的每一條按兩下就能改，按右鍵可以刪掉那一條（改錯了按紀錄分頁鉛筆旁的「復原上一版」圖示）。會議頁上方的說話者點名字就能重新命名。": {
       "extractionState": "manual",
       "localizations": {
@@ -4411,6 +4615,23 @@
         }
       }
     },
+    "沒有快捷鍵": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shortcut"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有快捷键"
+          }
+        }
+      }
+    },
     "沒有找到可能聽錯的字": {
       "extractionState": "manual",
       "localizations": {
@@ -4424,6 +4645,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有找到可能听错的字"
+          }
+        }
+      }
+    },
+    "沒聽到聲音": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Didn't hear anything"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没听到声音"
           }
         }
       }
@@ -4543,6 +4781,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "没办法读取“%@”（Media Foundation 错误代码 0x%@）"
+          }
+        }
+      }
+    },
+    "潤飾失敗，已輸入原文": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Polishing failed, typed the original text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "润饰失败，已输入原文"
+          }
+        }
+      }
+    },
+    "潤飾要用自己的 API 金鑰（命令列工具太慢）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Polishing needs your own API key (command-line tools are too slow)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "润饰要用自己的 API 密钥（命令行工具太慢）"
           }
         }
       }
@@ -4955,6 +5227,23 @@
         }
       }
     },
+    "聆聽中": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聆听中"
+          }
+        }
+      }
+    },
     "聲紋（說話者的聲音特徵，一組數字，不是錄音）只存在這台電腦，不會放進匯出的 .shiyin 封包。": {
       "extractionState": "manual",
       "localizations": {
@@ -4968,6 +5257,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "声纹（说话人的声音特征，一组数字，不是录音）只存在这台电脑，不会放进导出的 .shiyin 文件包。"
+          }
+        }
+      }
+    },
+    "聽寫": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "听写"
           }
         }
       }
@@ -5043,6 +5349,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "里面的 %lld 场会议会留着，移到“不在文件夹”。自动加入的条件也会删掉。"
+          }
+        }
+      }
+    },
+    "複製上一次語音輸入": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Last Dictation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制上一次语音输入"
           }
         }
       }
@@ -5145,6 +5468,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "词汇表在主窗口侧边栏的“词汇”：加入系统名、产品名、人名的正确写法，这对专有名词的正确率影响很大。在上面的框打字就能找，没有的词按 Enter 加入（可以一次粘贴好几个）；点一下选、Ctrl 或 Shift 点击好几个一起加到分组或删除，按两下或 F2 直接改；导入导出在右上角的“⋯”。转写时会先放跟这场会议有关的词。录“麦克风＋电脑声音”时，设置的“转写前消除扬声器的回音”会先扣掉麦克风录到的对方声音。设置的“词汇表”页有“打开词汇表”。"
+          }
+        }
+      }
+    },
+    "語音輸入": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音输入"
+          }
+        }
+      }
+    },
+    "語音辨識模型下載失敗：%@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't download the speech model: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音识别模型下载失败：%@"
+          }
+        }
+      }
+    },
+    "語音辨識模型的下載暫停了，到「模型與空間」繼續": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The speech model download is paused. Resume it in Models & Storage."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音识别模型的下载暂停了，到“模型与空间”继续"
           }
         }
       }
@@ -5264,6 +5638,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "请到“设置 → 隐私与安全性 → 麦克风”打开“麦克风访问”和“让传统型应用程序访问您的麦克风”，再重新开始录音。"
+          }
+        }
+      }
+    },
+    "請按下新的快捷鍵…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press the new shortcut…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按下新的快捷键…"
           }
         }
       }
@@ -6488,6 +6879,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "录音中屏幕上方正中间会有一个小小的录音岛，显示录音的时间；收音有问题（麦克风没收到声音、用的是蓝牙耳机的麦克风、好像没人在说话）时会往下展开那一句提醒和按钮。鼠标移上去可以看音量和最新一句文字稿，直接按“暂停”“标记重点”“打开拾音”“停止并转写”，不用切回拾音。全屏开会、分享画面时也看得到，分享画面拍不到它；检测到线上会议时的“要开始录音吗？”也在这里。不想要的话，到“设置 → 录音 → 提醒与快捷键”关掉“在屏幕上方显示录音岛”。"
+          }
+        }
+      }
+    },
+    "錄音中，語音輸入先暫停": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording a meeting, dictation is paused"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音中，语音输入先暂停"
           }
         }
       }
