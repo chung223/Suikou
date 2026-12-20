@@ -93,11 +93,14 @@ enum DictationPolisher {
         #endif
         let provider = AppSettings.provider
         let model = AppSettings.model
+        // 命令列工具（agy、claude…）是另開的程序：逾時或失敗時要停掉，不留在背景跑
+        let running = RunningProcess()
+        defer { running.stop() }
         let output = try await withThrowingTaskGroup(of: String.self) { group in
             group.addTask {
                 let data = try await LLMUse.$current.withValue(LLMUse(meeting: nil, purpose: "test")) {
                     try await LLMClient.generateJSON(provider: provider, model: model, system: system, prompt: prompt,
-                                                     format: format, onStart: { _ in })
+                                                     format: format, onStart: { running.set($0) })
                 }
                 struct Output: Decodable { var text: String }
                 return try JSONDecoder().decode(Output.self, from: data).text
@@ -110,9 +113,34 @@ enum DictationPolisher {
             guard let first = try await group.next() else { throw Timeout() }
             return first
         }
-        let cleaned = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = unwrap(output)
         guard !cleaned.isEmpty else { throw LLMError.badOutput("empty output") }
         return cleaned
+    }
+
+    /// 命令列工具（agy）有時把整個 JSON 當成 text 的內容回來（{"text":"…"}，或包在 ```json 裡）：拆一層。
+    /// 12-20 實測 agy 改寫時遇到，沒拆的話會把大括號一起打出去
+    static func unwrap(_ output: String) -> String {
+        var text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("```") {
+            text = text.split(separator: "\n", omittingEmptySubsequences: false).dropFirst()
+                .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.hasSuffix("```") { text = String(text.dropLast(3)).trimmingCharacters(in: .whitespacesAndNewlines) }
+        }
+        struct Wrapped: Decodable { var text: String }
+        if text.hasPrefix("{"), text.hasSuffix("}"), let data = text.data(using: .utf8),
+           let inner = try? JSONDecoder().decode(Wrapped.self, from: data) {
+            return inner.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return text
+    }
+
+    /// 正在跑的命令列 AI 程序（給逾時時停掉）
+    private final class RunningProcess: @unchecked Sendable {
+        private let lock = NSLock()
+        private var process: Subprocess?
+        func set(_ p: Subprocess) { lock.withLock { process = p } }
+        func stop() { lock.withLock { let p = process; process = nil; return p }?.terminate() }
     }
 
     #if DEBUG

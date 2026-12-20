@@ -173,7 +173,7 @@ final class DictationController {
         language = AppSettings.defaultMeetingLanguage
         targetApp = AppTone.frontmost()
         editTarget = nil
-        if DictationSettings.voiceEdit, DictationPolisher.isAvailable,
+        if DictationSettings.voiceEdit, DictationEditor.isAvailable,
            let selection = TextInserter.selectedText(), selection.count <= DictationEditor.maxSelection {
             editTarget = selection
         }

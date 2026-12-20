@@ -3,10 +3,25 @@ import Foundation
 /// 選一段字、用說的改（docs/dictation.md §5）：先選好文字再按語音輸入快捷鍵，說的話當成修改要求
 /// （「改正式一點」「翻成英文」「縮短一點」），AI 改好直接取代選取的文字。
 /// 說的話聽起來不像要求（只是一段要打的話）時，就換成那段話——跟沒選字時打字取代選取一樣。
-/// 要 AI：用潤飾同一個服務（自己的 API 金鑰），沒有就照一般語音輸入。
+/// 要 AI：用「整理工具」設定的服務。API 金鑰的 12 秒逾時；命令列工具（agy、Claude Code、Codex）也可以用（使用者 12-20 定：
+/// 選字改寫是特地叫的，等幾秒可以接受），逾時放寬到 30 秒：12-20 實測隨口經整理工具叫 agy（結構化輸出）一次 13～18 秒，
+/// 20 秒會逾時；直接叫 agy -p 只要 6～9 秒，思考量調低沒有變快。都沒有就照一般語音輸入。
 @MainActor
 enum DictationEditor {
-    static let timeout: Duration = .seconds(12)
+    static let apiTimeout: Duration = .seconds(12)
+    static let cliTimeout: Duration = .seconds(30)
+
+    /// 不能用的原因（設定頁顯示）；nil 是可以
+    static var unavailableReason: String? {
+        let provider = AppSettings.provider
+        let setup = MeetingLanguage.ui(zh: "先在「整理工具」設定 AI 服務。", en: "Set up an AI service under Summarizer first.")
+        guard DictationPolisher.apiProviders.contains(provider) || provider.isCLI else { return setup }
+        return AppSettings.summarizerProblem == nil ? nil : setup
+    }
+
+    static var isAvailable: Bool { unavailableReason == nil }
+
+    static var timeout: Duration { AppSettings.provider.isCLI ? cliTimeout : apiTimeout }
     /// 選取超過這麼長不改（送太多字慢又貴）：照一般語音輸入
     static let maxSelection = 4000
 

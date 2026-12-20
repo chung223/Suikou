@@ -28,6 +28,14 @@ final class DictationEditToneTests: ShiyinTestCase {
         XCTAssertEqual(captured, DictationPolisher.systemPrompt(for: .zh))
     }
 
+    /// agy 有時把 JSON 包在 text 裡回來：拆一層；正常的字不動
+    func testUnwrapNestedJSON() {
+        XCTAssertEqual(DictationPolisher.unwrap(#"{"text":"明日會議改至下午三點。"}"#), "明日會議改至下午三點。")
+        XCTAssertEqual(DictationPolisher.unwrap("```json\n{\"text\": \"Hi\"}\n```"), "Hi")
+        XCTAssertEqual(DictationPolisher.unwrap("  一般的字  "), "一般的字")
+        XCTAssertEqual(DictationPolisher.unwrap("{不是 JSON}"), "{不是 JSON}")
+    }
+
     func testEditPromptAndGuard() async throws {
         var captured = ""
         DictationPolisher.debugGenerate = { _, prompt in captured = prompt; return "Please confirm by Friday." }

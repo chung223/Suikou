@@ -17,6 +17,7 @@ struct DictationSettingsView: View {
 
     private var shortcut: DictationShortcut? { storedHotKey.isEmpty ? nil : DictationShortcut(stored: storedHotKey) ?? .default }
     private var polishReason: String? { DictationPolisher.unavailableReason }
+    private var editReason: String? { DictationEditor.unavailableReason }
 
     var body: some View {
         Form {
@@ -72,15 +73,15 @@ struct DictationSettingsView: View {
                     }
                 }
                 .disabled(polishReason != nil)
-                Toggle(isOn: Binding(get: { voiceEdit && polishReason == nil }, set: { voiceEdit = $0 })) {
+                Toggle(isOn: Binding(get: { voiceEdit && editReason == nil }, set: { voiceEdit = $0 })) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(MeetingLanguage.ui(zh: "選一段字，用說的改", en: "Edit selected text by voice"))
-                        Text(MeetingLanguage.ui(zh: "先選好文字再按快捷鍵，說「改正式一點」「翻成英文」「縮短一點」，改好直接取代。用 AI 潤飾同一個服務。",
-                                                en: "Select text, press the shortcut and say \"make it more formal\", \"translate to English\" or \"shorten it\". The result replaces the selection. Uses the same AI service as polish."))
+                        Text(editReason ?? MeetingLanguage.ui(zh: "先選好文字再按快捷鍵，說「改正式一點」「翻成英文」「縮短一點」，改好直接取代。用「整理工具」設定的 AI 服務；命令列工具（例如 agy）也可以，但每次要等 15 秒左右。",
+                                                en: "Select text, press the shortcut and say \"make it more formal\", \"translate to English\" or \"shorten it\". The result replaces the selection. Uses the AI service set under Summarizer; command-line tools such as agy work too but take about 15 seconds."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .disabled(polishReason != nil)
+                .disabled(editReason != nil)
                 Toggle(isOn: Binding(get: { appTone && polishReason == nil }, set: { appTone = $0 })) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(MeetingLanguage.ui(zh: "看 App 調整語氣", en: "Match the tone to the app"))
