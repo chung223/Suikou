@@ -70,12 +70,29 @@ enum DictationPolisher {
 
     struct Timeout: Error {}
 
-    /// 潤飾；逾時、失敗、輸出看起來不對（空的、比原文長太多＝模型在回答）都丟錯，呼叫端用原文
-    static func polish(_ text: String, language: MeetingLanguage) async throws -> String {
+    /// 潤飾；逾時、失敗、輸出看起來不對（空的、比原文長太多＝模型在回答）都丟錯，呼叫端用原文。
+    /// app：要打進去的 App（依 App 調語氣，§5）
+    static func polish(_ text: String, language: MeetingLanguage, app: AppTone.Target? = nil) async throws -> String {
+        var system = systemPrompt(for: language)
+        if DictationSettings.appTone, let rule = app.flatMap(AppTone.rule) {
+            system = system.replacingOccurrences(of: "只輸出整理後的文字。", with: rule + "\n只輸出整理後的文字。")
+        }
+        let output = try await generate(system: system, prompt: userPrompt(text, glossary: glossary), timeout: timeout)
+        guard output.count <= text.count * 2 + 20 else { throw LLMError.badOutput("polish output rejected") }
+        return AppSettings.script(output, for: language)
+    }
+
+    /// 呼叫使用者設定的 AI（JSON，只有 text 欄位），逾時就丟錯；回傳去掉前後空白、不是空的文字
+    static func generate(system: String, prompt: String, timeout: Duration) async throws -> String {
+        #if DEBUG
+        if let debugGenerate {
+            let text = try await debugGenerate(system, prompt)
+            guard !text.isEmpty else { throw LLMError.badOutput("empty") }
+            return text
+        }
+        #endif
         let provider = AppSettings.provider
         let model = AppSettings.model
-        let system = systemPrompt(for: language)
-        let prompt = userPrompt(text, glossary: glossary)
         let output = try await withThrowingTaskGroup(of: String.self) { group in
             group.addTask {
                 let data = try await LLMUse.$current.withValue(LLMUse(meeting: nil, purpose: "test")) {
@@ -94,7 +111,12 @@ enum DictationPolisher {
             return first
         }
         let cleaned = output.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty, cleaned.count <= text.count * 2 + 20 else { throw LLMError.badOutput("polish output rejected") }
-        return AppSettings.script(cleaned, for: language)
+        guard !cleaned.isEmpty else { throw LLMError.badOutput("empty output") }
+        return cleaned
     }
+
+    #if DEBUG
+    /// 驗證用（dictatellm 指令）：不叫真的 AI，記下送出去的提示詞、回固定的字
+    static var debugGenerate: ((String, String) async throws -> String)?
+    #endif
 }

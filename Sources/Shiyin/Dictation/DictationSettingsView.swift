@@ -7,6 +7,8 @@ struct DictationSettingsView: View {
     @AppStorage(DictationSettings.hotKeyKey) private var storedHotKey = DictationShortcut.default.stored
     @AppStorage(DictationSettings.polishKey) private var polish = true
     @AppStorage(DictationSettings.fixTermsKey) private var fixTerms = true
+    @AppStorage(DictationSettings.voiceEditKey) private var voiceEdit = true
+    @AppStorage(DictationSettings.appToneKey) private var appTone = true
     @State private var recording = false
     @State private var monitor: Any?
     @State private var trusted = TextInserter.isTrusted
@@ -66,6 +68,24 @@ struct DictationSettingsView: View {
                         Text(MeetingLanguage.ui(zh: "AI 潤飾", en: "AI polish"))
                         Text(polishReason ?? MeetingLanguage.ui(zh: "刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。",
                                                                  en: "Removes filler words, adds punctuation and fixes names using your glossary. Uses the AI service set under Summarizer; types the original if it takes over 6 seconds."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .disabled(polishReason != nil)
+                Toggle(isOn: Binding(get: { voiceEdit && polishReason == nil }, set: { voiceEdit = $0 })) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MeetingLanguage.ui(zh: "選一段字，用說的改", en: "Edit selected text by voice"))
+                        Text(MeetingLanguage.ui(zh: "先選好文字再按快捷鍵，說「改正式一點」「翻成英文」「縮短一點」，改好直接取代。用 AI 潤飾同一個服務。",
+                                                en: "Select text, press the shortcut and say \"make it more formal\", \"translate to English\" or \"shorten it\". The result replaces the selection. Uses the same AI service as polish."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .disabled(polishReason != nil)
+                Toggle(isOn: Binding(get: { appTone && polishReason == nil }, set: { appTone = $0 })) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MeetingLanguage.ui(zh: "看 App 調整語氣", en: "Match the tone to the app"))
+                        Text(MeetingLanguage.ui(zh: "潤飾時，在 LINE、Slack 這類聊天 App 保持口語，在郵件寫得正式，在文件用書面語，在終端機和寫程式的 App 保留原樣。",
+                                                en: "When polishing, keeps chat apps like LINE and Slack casual, makes email formal, uses written style in documents and leaves terminals and code editors as is."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }

@@ -8,6 +8,8 @@ enum DictationSettings {
     static let hotKeyKey = "dictationHotKey"
     static let polishKey = "dictationPolish"
     static let fixTermsKey = "dictationFixTerms"
+    static let voiceEditKey = "dictationVoiceEdit"
+    static let appToneKey = "dictationAppTone"
 
     private static var d: UserDefaults { .standard }
 
@@ -21,9 +23,18 @@ enum DictationSettings {
     /// 照詞彙表修專有名詞（ChineseTermFix）與中英夾雜的英文詞（EnglishTermFix）：沒設過就開
     static var fixTerms: Bool { d.object(forKey: fixTermsKey) as? Bool ?? true }
 
+    /// 選一段字、用說的改（DictationEditor）：沒設過就開，要能潤飾才有作用
+    static var voiceEdit: Bool { d.object(forKey: voiceEditKey) as? Bool ?? true }
+    /// 依 App 調潤飾語氣（AppTone）：沒設過就開
+    static var appTone: Bool { d.object(forKey: appToneKey) as? Bool ?? true }
+
     /// 沒設過：能潤飾就開（§5）
     @MainActor static var polish: Bool {
-        (d.object(forKey: polishKey) as? Bool ?? true) && DictationPolisher.isAvailable
+        var available = DictationPolisher.isAvailable
+        #if DEBUG
+        if DictationPolisher.debugGenerate != nil { available = true }   // 驗證用的假 AI
+        #endif
+        return (d.object(forKey: polishKey) as? Bool ?? true) && available
     }
 }
 
@@ -66,6 +77,15 @@ final class DictationController {
     private var noticeTask: Task<Void, Never>?
     private var pressedAt: Date?
     private var language: MeetingLanguage = .systemDefault
+    /// 按下快捷鍵時選取的文字：有的話說的話是修改要求（§5 選一段字、用說的改）
+    private(set) var editTarget: String?
+    /// 按下快捷鍵時的前景 App（依 App 調語氣）
+    private var targetApp: AppTone.Target?
+    #if DEBUG
+    /// 驗證用（dictatefile select=…、app=…）：當成選取的文字、前景 App
+    var debugSelection: String?
+    var debugApp: AppTone.Target?
+    #endif
     private let bridge = SampleBridge()
     private var settingsObserver: NSObjectProtocol?
 
@@ -151,6 +171,16 @@ final class DictationController {
         notice = nil
         noticeNeedsTrust = false
         language = AppSettings.defaultMeetingLanguage
+        targetApp = AppTone.frontmost()
+        editTarget = nil
+        if DictationSettings.voiceEdit, DictationPolisher.isAvailable,
+           let selection = TextInserter.selectedText(), selection.count <= DictationEditor.maxSelection {
+            editTarget = selection
+        }
+        #if DEBUG
+        if let debugSelection { editTarget = debugSelection }
+        if let debugApp { targetApp = debugApp }
+        #endif
 
         let input = source ?? BeanMicrophoneSource.make(deviceUID: AppSettings.inputDeviceUID)
         let bridge = bridge
@@ -247,11 +277,15 @@ final class DictationController {
             let glossary = DictationPolisher.glossary
             result = ChineseTermFix.apply(EnglishTermFix.apply(raw, words: glossary).text, terms: glossary).text
         }
+        if let target = editTarget {
+            await deliverEdit(of: target, instruction: result)
+            return
+        }
         var polishFailed = false
         if DictationSettings.polish, raw.count >= DictationPolisher.minLength {
             phase = .polishing
             do {
-                result = try await DictationPolisher.polish(result, language: language)
+                result = try await DictationPolisher.polish(result, language: language, app: targetApp)
             } catch {
                 log.error("dictation polish failed: \(error.localizedDescription, privacy: .public)")
                 polishFailed = true
@@ -271,6 +305,30 @@ final class DictationController {
         }
     }
 
+    /// 選了字：說的話當修改要求，AI 改好取代選取的文字；失敗就什麼都不打，原文不動
+    private func deliverEdit(of target: String, instruction: String) async {
+        phase = .polishing
+        let output: String
+        do {
+            output = try await DictationEditor.rewrite(target, instruction: instruction, language: language)
+        } catch {
+            log.error("dictation edit failed: \(error.localizedDescription, privacy: .public)")
+            reset()
+            resultSink?("")
+            show(MeetingLanguage.ui(zh: "改寫失敗，原文沒動", en: "Couldn't rewrite it. Your text is unchanged."), problem: true)
+            return
+        }
+        lastResult = output
+        reset()
+        if let resultSink {
+            resultSink(output)
+            return
+        }
+        if await TextInserter.insert(output) == .copiedOnly {
+            show(MeetingLanguage.ui(zh: "已複製，按 ⌘V 貼上", en: "Copied. Press ⌘V to paste."), needsTrust: true)
+        }
+    }
+
     private func fail(_ message: String) {
         limitTask?.cancel()
         DictationHotKey.shared.setEscapeEnabled(false)
@@ -284,6 +342,7 @@ final class DictationController {
     private func reset() {
         phase = .idle
         tapMode = false
+        editTarget = nil
         pressedAt = nil
         level = 0
         startTask = nil
@@ -349,7 +408,8 @@ final class DictationController {
          "notice": notice ?? NSNull(), "trusted": TextInserter.isTrusted, "enabled": DictationSettings.enabled,
          "hotKey": DictationHotKey.shared.current?.display ?? NSNull(), "hotKeyRegistered": DictationHotKey.shared.isRegistered,
          "hotKeyStatus": Int(DictationHotKey.shared.status), "polish": DictationSettings.polish,
-         "polishUnavailable": DictationPolisher.unavailableReason ?? NSNull(), "problemCount": problemCount]
+         "polishUnavailable": DictationPolisher.unavailableReason ?? NSNull(), "problemCount": problemCount,
+         "editing": editTarget != nil]
     }
 }
 

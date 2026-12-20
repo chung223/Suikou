@@ -133,14 +133,17 @@ struct DictationCapsule: View {
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(MeetingLanguage.ui(zh: "整理中…", en: "Tidying up…")).font(.system(size: 13)).foregroundStyle(SuikouPalette.inkSoft)
+                Text(controller.editTarget != nil ? MeetingLanguage.ui(zh: "改寫中…", en: "Rewriting…") : MeetingLanguage.ui(zh: "整理中…", en: "Tidying up…")).font(.system(size: 13)).foregroundStyle(SuikouPalette.inkSoft)
             }
         }
     }
 
     private var listeningText: String {
         let text = controller.text
-        if text.isEmpty { return MeetingLanguage.ui(zh: "聆聽中", en: "Listening") }
+        if text.isEmpty {
+            return controller.editTarget != nil ? MeetingLanguage.ui(zh: "說要怎麼改選取的字", en: "Say how to change the selection")
+                                                : MeetingLanguage.ui(zh: "聆聽中", en: "Listening")
+        }
         return text.count > 22 ? "…" + text.suffix(22) : text
     }
 }

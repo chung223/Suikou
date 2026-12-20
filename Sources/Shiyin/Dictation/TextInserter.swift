@@ -35,6 +35,21 @@ enum TextInserter {
         return .pasted
     }
 
+    /// 前景 App 目前選取的文字（選一段字、用說的改，§5）。用輔助使用讀，不碰剪貼簿；
+    /// 沒權限、讀不到（有些 App 不提供）或沒選字都是 nil，這時照一般語音輸入
+    static func selectedText() -> String? {
+        guard isTrusted else { return nil }
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.3)
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+              let element = focused, CFGetTypeID(element) == AXUIElementGetTypeID() else { return nil }
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element as! AXUIElement, kAXSelectedTextAttribute as CFString, &value) == .success,
+              let text = value as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
+    }
+
     /// 只放進剪貼簿（「複製上一次語音輸入」）
     static func copy(_ text: String) {
         let board = NSPasteboard.general

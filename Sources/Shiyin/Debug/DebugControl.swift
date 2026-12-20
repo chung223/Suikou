@@ -45,7 +45,7 @@ enum DebugControl {
         }
         func creating(_ folder: String) -> Int64? { named(folder) ?? (try? model.db.createFolder(folder)) }
         switch name {
-        case "dictate", "dictatefile", "dictatestate", "dictateterms": DictationDebug.handle(args)   // 隨口：語音輸入（docs/dictation.md §10）
+        case "dictate", "dictatefile", "dictatestate", "dictateterms", "dictatellm": DictationDebug.handle(args)   // 隨口：語音輸入（docs/dictation.md §10）
         case "bean": BeanManager.debugHandle(args)   // 隨口：錄音豆（docs/dictation.md §14）
         case "suikouupdate": SuikouUpdater.shared.checkForUpdates()   // 隨口：檢查更新（要先設 suikouFeedURL，docs/dictation.md §13）
         case "select": model.showTrash = false; model.selection = id

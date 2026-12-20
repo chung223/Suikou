@@ -6,6 +6,8 @@ import Foundation
 /// - dictatefile <wav> <輸出.json> [--paste] [speed=<倍速>]：音檔當麥克風跑完整流程；預設不貼，把結果寫進輸出
 /// - dictatestate <輸出.json>：目前狀態
 /// - dictateterms <詞,詞,…>|off：驗證用的詞彙表，加在使用者的詞彙表後面（不寫進資料庫）
+/// - dictatellm <記錄.json> <回覆>|off：假 AI（潤飾、改寫都用它）：把送出去的提示詞寫進記錄，回固定的字
+/// - dictatefile 另可加 select=<選取的文字>（當成有選字，走改寫）、app=<bundle id>（當成前景 App，依 App 調語氣）
 @MainActor
 enum DictationDebug {
     static func handle(_ args: [String]) {
@@ -27,6 +29,8 @@ enum DictationDebug {
             let paste = args.contains("--paste")
             let speed = args.first { $0.hasPrefix("speed=") }.flatMap { Double($0.dropFirst(6)) } ?? 1
             let source = FileSource(url: url, speed: speed)
+            controller.debugSelection = args.first { $0.hasPrefix("select=") }.map { String($0.dropFirst(7)) }
+            controller.debugApp = args.first { $0.hasPrefix("app=") }.map { AppTone.Target(bundleID: String($0.dropFirst(4)), name: String($0.dropFirst(4))) }
             let began = Date()
             source.onEnded = { Task { @MainActor in DictationController.shared.stop() } }
             controller.resultSink = paste ? nil : { result in
@@ -43,6 +47,18 @@ enum DictationDebug {
                     while DictationController.shared.phase != .idle { try? await Task.sleep(for: .milliseconds(200)) }
                     try? await Task.sleep(for: .milliseconds(800))
                     write(DictationController.shared.debugState.merging(["seconds": Date().timeIntervalSince(began)]) { a, _ in a }, to: out)
+                }
+            }
+        case "dictatellm":
+            guard args.count > 1 else { return }
+            if args[1] == "off" {
+                DictationPolisher.debugGenerate = nil
+            } else if args.count > 2 {
+                let log = args[1]
+                let reply = args[2...].joined(separator: " ")
+                DictationPolisher.debugGenerate = { system, prompt in
+                    write(["system": system, "prompt": prompt, "reply": reply], to: log)
+                    return reply
                 }
             }
         case "dictateterms":
