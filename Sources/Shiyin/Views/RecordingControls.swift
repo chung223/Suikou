@@ -97,7 +97,12 @@ struct MicrophoneOptions: View {
             Text("系統預設").tag("")
         }
         ForEach(monitor.inputs) { Text($0.name).tag($0.uid) }
-        if !saved.isEmpty && !monitor.inputs.contains(where: { $0.uid == saved }) {
+        // 隨口：錄音豆（設定打開了才出現；沒連上時錄音會改用電腦的麥克風）
+        let bean = BeanManager.shared
+        if bean.isEnabled || saved == BeanManager.deviceUID {
+            Text(bean.isReady ? "錄音豆（\(bean.deviceName)）" : "錄音豆（沒連上時用電腦的麥克風）").tag(BeanManager.deviceUID)
+        }
+        if !saved.isEmpty && saved != BeanManager.deviceUID && !monitor.inputs.contains(where: { $0.uid == saved }) {
             Text("之前選的麥克風（沒有接上，會用系統預設）").tag(saved)
         }
     }

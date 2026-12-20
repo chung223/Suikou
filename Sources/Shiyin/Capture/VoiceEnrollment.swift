@@ -36,7 +36,7 @@ final class VoiceEnrollment {
         stopCapture()
         buffer.reset()
         (processed, seconds, voicedSeconds, zeroSeconds, level, micSilent) = (0, 0, 0, 0, 0, false)
-        let source = MicrophoneSource(deviceUID: AppSettings.inputDeviceUID)
+        let source = MicrophoneSource(deviceUID: AppSettings.inputDeviceUID == BeanManager.deviceUID ? "" : AppSettings.inputDeviceUID)   // 隨口：聲紋錄音不走錄音豆
         let buffer = buffer
         source.onSamples = { buffer.append($0) }
         do {

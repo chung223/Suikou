@@ -293,7 +293,7 @@ extension AppModel {
     func switchMicrophone(_ uid: String) {
         let monitor = MicrophoneMonitor.shared
         recorder.switchMicrophone(uid: uid)
-        let name = monitor.resolve(uid)?.name ?? ""
+        let name = uid == BeanManager.deviceUID ? String(localized: "錄音豆") : monitor.resolve(uid)?.name ?? ""
         if recorder.isRecording {
             noticeMessage = uid.isEmpty ? String(localized: "已改用系統預設的麥克風（\(name)），之後的錄音也用系統預設")
                 : String(localized: "已改用 \(name)，之後的錄音也用這支")

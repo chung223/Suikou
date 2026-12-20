@@ -139,6 +139,8 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
 | 驗證指令 | `shiyinctl dictate …` | `shiyinctl.exe dictate …`（ControlPipe 加 case；`state` 多一塊 `dictation`） |
 | 系統管理員權限的視窗 | — | 掛鉤與 SendInput 會被擋：改成只複製並提示「已複製，按 Ctrl+V 貼上」 |
 
+- **整段重新辨識（Windows 2026-12-20 試過，不做）**：放開後把整段錄音重新辨識一次，5 段裡 1 段變好、2 段變差（例如 pull request → to request）、2 段一樣，所以兩個平台都只用即時切句的結果。
+
 ## 12. 外殼設計（方向，細節做出來再定）
 
 使用者 2026-12-20 定：**會議那幾頁的版面保留**，外殼重新設計、整體打磨更細緻。打磨只動「共用的樣式」（顏色、間距、圓角、字級、動畫），不改會議頁的結構，才跟得上原作者的更新。
@@ -163,3 +165,20 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
 - 發佈：`scripts/suikou/release.sh [--skip-notarize | --publish]`，標籤用 `suikou-v<版本>`（避開拾音原本的 `v<版本>` 標籤）。更新說明寫在 `docs/suikou-releases/<版本>.md`。
 - Windows 版若也發在 `chung223/Suikou`，要跟 Mac 放同一個 Release，或不要設成最新版，不然 Mac 找不到版本清單。
 - 開發版平常不檢查更新；測試時 `defaults write men.chung.suikou suikouFeedURL <本機清單網址>`，再用 `shiyinctl suikouupdate` 觸發（2026-12-20 用本機假 0.1.1 走完下載、驗證、安裝、重新打開）。
+
+## 14. 錄音豆（soundcore Work D3200，Mac 先做）
+
+使用者 2026-12-20 定：錄音豆是**額外支援**，沒有錄音豆的人什麼都不受影響。
+
+- **程式庫**：`Sources/OpenBeanKit`，來自 openbean（Apache-2.0）經 beanmic 修改的版本；授權與來源寫在同一個資料夾的 `LICENSE.txt`、`NOTICE.txt`，打包時附進 `ThirdPartyLicenses.txt`。藍牙連線、ECDH＋HKDF＋AES-CTR 解密、Opus 解碼（系統內建）都在裡面。
+- **開關**：設定 → 錄音 →「錄音豆」，**預設關閉**。關著時不建藍牙物件，系統不會問藍牙權限。打開後自動連線：系統已連著的 → 上次那顆 → 掃描 6 秒；連不上每 2、4、8…最多 15 秒重試。
+- **當麥克風**：麥克風選單多一項「錄音豆」（代號 `suikou.bean`），開會、語音輸入都能選。開始收音＝叫錄音豆開始錄，對那個檔開即時串流（Opus 48 kHz → 16 kHz 單聲道，放大 2 倍）；結束＝停串流、叫錄音豆停錄。**錄的檔留在錄音豆裡，隨口不刪**。
+- **退路**：開始時錄音豆沒連上、開不起來，或中途斷線（3.5 秒沒聲音、問錄音豆沒回應、有人按按鈕停錄），自動改用電腦的麥克風（系統預設），提示「改用電腦的麥克風（原因）」。錄音中 3.5 秒沒聲音但錄音豆還在錄，先重開串流（可能換了新檔）。
+- **按鈕**：「按錄音豆的按鈕開始語音輸入」預設開。按一下（錄音豆開始錄）→ 語音輸入開始聽，一定用錄音豆收音；再按一下（停止錄音）→ 結束、打字。錄會議中、語音輸入已經在聽時按，不動作。
+- **不做**：綁定／解綁、恢復原廠、韌體更新、刪錄音豆裡的檔、Wi-Fi 快傳。
+- **驗證（沒有實機）**：
+  - 單元測試 `OpenBeanKitTests`（106 條）：openbean 原本的測試，加上 `CrossCheckTests` 用 ws/soundcore（另一組人獨立寫的，0BSD）的測試資料核對 AES-CTR（NIST）、HKDF、ECDH、檔案金鑰、第 3 片音訊解密，以及系統 Opus 編碼再解碼。
+  - 假錄音豆：`shiyinctl bean fake <錄音豆的音檔> [電腦麥克風的音檔]`（先打開設定，或 `defaults write men.chung.suikou beanEnabled -bool true` 後再下一次），`bean button start <輸出.json>`／`bean button stop`、`bean sink <輸出.json>`（下一次語音輸入結果寫檔不打字）、`bean lost`（假斷線）、`bean state <輸出.json>`。音檔放 `/private/tmp` 底下（外接碟會卡在檔案權限詢問）。
+  - 2026-12-20 結果：按鈕開始、再按結束 → 「他把 cash弄丟了。」；麥克風選錄音豆、語音輸入到一半斷線 → 前一句來自錄音豆、後一句來自（假的）電腦麥克風，提示「改用電腦的麥克風（錄音豆斷線了）」。開會錄音沒測完：除錯版每次重建都要重新允許麥克風，那時權限詢問沒人回答。
+- **實機要測**：見 `docs/suikou-bean-test.md`。
+

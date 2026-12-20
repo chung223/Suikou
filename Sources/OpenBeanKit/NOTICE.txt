@@ -1,0 +1,10 @@
+OpenBeanKit（隨口用的錄音豆連線程式庫）
+
+來源：
+- imraywang/openbean 的 Sources/OpenBeanKit（https://github.com/imraywang/openbean，commit 6f56b89，Apache-2.0，Copyright 2026 The openbean authors）
+- 經 forrestchang/beanmic 修改的版本（https://github.com/forrestchang/beanmic，commit cf102f5，Apache-2.0，Copyright 2026 Jiayuan Zhang）：
+  Link.swift 加了 retrieveConnected()；Session.swift 的即時串流加了 discardFrames 模式
+隨口另外的修改：見各檔開頭的「隨口修改」註記（沒有註記的檔案沒改）。
+
+授權條文見同資料夾的 LICENSE.txt（Apache License 2.0）。隨口整體以 GNU AGPL-3.0 發佈；Apache-2.0 的部分照原授權保留。
+本程式庫不是 Anker／soundcore 官方的，協定是社群研究出來的，原廠韌體更新可能讓它失效。

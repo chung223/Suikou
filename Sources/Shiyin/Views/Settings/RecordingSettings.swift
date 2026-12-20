@@ -101,6 +101,7 @@ struct RecordingSettings: View {
                 Button("系統錄音權限設定") { Recorder.openPrivacySettings("Privacy_AudioCapture") }
             }
         }
+        if Brand.isSuikou { BeanSettingsSection() }
         Section("提醒與快捷鍵") {
             // 偵測線上會議（design §21.7、R19.4）
             Toggle("偵測到線上會議時提醒錄音", isOn: $meetingDetection)

@@ -88,6 +88,8 @@ info["SUFeedURL"] = "https://github.com/chung223/Suikou/releases/latest/download
 info["SUPublicEDKey"] = SPARKLE_PUBLIC_KEY
 info["SUEnableAutomaticChecks"] = True
 info["SUVerifyUpdateBeforeExtraction"] = True
+# 錄音豆（soundcore Work）走藍牙，設定打開「使用錄音豆」時系統才會問（docs/dictation.md §14）
+info["NSBluetoothAlwaysUsageDescription"] = "用藍牙連 soundcore Work 錄音豆，把它當成麥克風。"
 for url_type in info.get("CFBundleURLTypes", []):
     url_type["CFBundleURLSchemes"] = ["suikou" if s == "shiyin" else s for s in url_type.get("CFBundleURLSchemes", [])]
     if "CFBundleURLName" in url_type:

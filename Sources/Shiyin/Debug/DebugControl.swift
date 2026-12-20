@@ -46,6 +46,7 @@ enum DebugControl {
         func creating(_ folder: String) -> Int64? { named(folder) ?? (try? model.db.createFolder(folder)) }
         switch name {
         case "dictate", "dictatefile", "dictatestate": DictationDebug.handle(args)   // 隨口：語音輸入（docs/dictation.md §10）
+        case "bean": BeanManager.debugHandle(args)   // 隨口：錄音豆（docs/dictation.md §14）
         case "suikouupdate": SuikouUpdater.shared.checkForUpdates()   // 隨口：檢查更新（要先設 suikouFeedURL，docs/dictation.md §13）
         case "select": model.showTrash = false; model.selection = id
         // notesview list|mindmap|people：紀錄分頁切換成條列、心智圖或人物（design §42.5；寫進共用設定，測完 defaults delete com.weiwei.shiyin notesView）

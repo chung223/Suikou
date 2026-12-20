@@ -148,7 +148,7 @@ final class DictationController {
         noticeNeedsTrust = false
         language = AppSettings.defaultMeetingLanguage
 
-        let input = source ?? MicrophoneSource(deviceUID: AppSettings.inputDeviceUID)
+        let input = source ?? BeanMicrophoneSource.make(deviceUID: AppSettings.inputDeviceUID)
         let bridge = bridge
         bridge.reset()
         bridge.onLevel = { value in Task { @MainActor in DictationController.shared.updateLevel(value) } }
@@ -285,6 +285,13 @@ final class DictationController {
         guard let lastResult else { return }
         TextInserter.copy(lastResult)
     }
+
+    /// 錄音豆的按鈕開始錄音：一定用錄音豆收音（不管麥克風選哪支），再按一次按鈕結束
+    func startFromBean() {
+        start(source: BeanMicrophoneSource(deviceUID: BeanManager.deviceUID))
+    }
+
+    func showNotice(_ message: String) { show(message) }
 
     private func show(_ message: String, needsTrust: Bool = false) {
         notice = message

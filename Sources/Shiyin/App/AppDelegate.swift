@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RecordingIsland.shared.install(AppModel.shared)
         DictationController.shared.install()   // 隨口：語音輸入（docs/dictation.md）
         SuikouUpdater.shared.start()            // 隨口：Sparkle 自動更新
+        BeanManager.shared.startIfEnabled()     // 隨口：錄音豆（設定打開了才連藍牙）
         #if DEBUG
         DebugControl.install()
         #endif

@@ -521,8 +521,8 @@ final class Recorder {
     private func makeDeviceSources() -> [(Int, AudioSource)] {
         switch source {
         case "system": return [(0, SystemAudioSource())]
-        case "both": return [(0, MicrophoneSource(deviceUID: AppSettings.inputDeviceUID)), (1, SystemAudioSource())]
-        default: return [(0, MicrophoneSource(deviceUID: AppSettings.inputDeviceUID))]
+        case "both": return [(0, BeanMicrophoneSource.make(deviceUID: AppSettings.inputDeviceUID)), (1, SystemAudioSource())]
+        default: return [(0, BeanMicrophoneSource.make(deviceUID: AppSettings.inputDeviceUID))]
         }
     }
 

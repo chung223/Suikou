@@ -25,6 +25,9 @@ let package = Package(
             checksum: "4127cc50e99f1c722ff67b7de60275f8345b1453a288668a37bb7875a520ecbe"
         ),
         .target(name: "QwenShim", dependencies: ["llama"], path: "Sources/QwenShim"),
+        // 隨口：錄音豆（soundcore Work D3200）的藍牙連線、解密、Opus 解碼（Apache-2.0，來源見 Sources/OpenBeanKit/NOTICE.txt）
+        .target(name: "OpenBeanKit", path: "Sources/OpenBeanKit", exclude: ["LICENSE.txt", "NOTICE.txt"],
+                swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(
             name: "Shiyin",
             dependencies: [
@@ -33,10 +36,20 @@ let package = Package(
                 "whisper",
                 "QwenShim",
                 .product(name: "Sparkle", package: "Sparkle"),
+                "OpenBeanKit",
             ],
             path: "Sources/Shiyin",
+            exclude: ["Vendor/BorderBeam/LICENSE.txt"],
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
+        ),
+        // 錄音豆程式庫的測試（openbean 原本的測試＋ws/soundcore 的獨立測試資料，不用實機）
+        .testTarget(
+            name: "OpenBeanKitTests",
+            dependencies: ["OpenBeanKit"],
+            path: "Tests/OpenBeanKitTests",
+            resources: [.copy("Vectors")],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         // 單元測試（design §115）：純邏輯和暫存資料庫，`@testable import Shiyin`。`swift build`、build-app.sh 不建這個 target
         .testTarget(

@@ -1,0 +1,72 @@
+{
+  "format_version": 1,
+  "provenance": "Synthetic deterministic vectors except captured D3200 Find My ACK; no device identifiers, binding secrets, valid Opus audio, or flash instructions.",
+  "framing": {
+    "request": {
+      "command_type": 16,
+      "command_id": 162,
+      "payload_hex": "01",
+      "encoded_hex": "08ee00000010a20b0001b4"
+    },
+    "response": {
+      "raw_hex": "09ff00000110a20a00c5",
+      "status": 1,
+      "command_type": 16,
+      "command_id": 162,
+      "payload_hex": ""
+    },
+    "stream_chunks_hex": [
+      "de09",
+      "ff00000110a2",
+      "0a00c5"
+    ]
+  },
+  "binding": {
+    "uid": "1234567890123456789",
+    "timestamp_u32": 1732744083,
+    "public_key_hex": "046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5",
+    "secure_bind_payload_hex": "0113313233343536373839303132333435363738399393476741046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5",
+    "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce_hex": "000102030405060708090a0b0c0d0e0f",
+    "auth_payload_hex": "176b5c37633dcd46aec91e640f31f793a457cb294650c23f10000102030405060708090a0b0c0d0e0f"
+  },
+  "wifi_ota": {
+    "file": "wifi_ota1.bin",
+    "sha256": "4567a88ac38d784f6fd39061ed9fd7cc10f98622694f174cbf70926960fae10f",
+    "size": 4268,
+    "entry_offsets": [
+      56,
+      65
+    ],
+    "entry_checksums": [
+      869,
+      14385
+    ],
+    "entry_sha256": [
+      "b873cce066eb02edb88d8bbb06a2b53fe97b14d93b7af43f88f5c57072a61904",
+      "6ed26c5e9aacf1cd070852c040df431967fcebfcdd0253b8e3f9b96643543f2d"
+    ],
+    "chunk_count": 2,
+    "decompressed_size": 16389,
+    "decompressed_sha256": "1e84e6c39381e236ab2cdc14a2aedf29df7c8dc43e3375ea5aa88014b4bf293f",
+    "wifi_request_hex": "08ee0000001a071200a6000000070000001b"
+  },
+  "ogg": {
+    "file": "one_packet.ogg",
+    "sha256": "1b5fad2ac5ab03280a8d9f9dd45d2cce93d90910022445dba5b79fa6d6691ea3",
+    "serial_u32": 270544960,
+    "recorded_at_utc": "2026-09-29T17:26:54Z",
+    "packet_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "page_lengths": [
+      47,
+      208,
+      188
+    ],
+    "page_crc32_le": [
+      "689ecb9e",
+      "6d155b6d",
+      "b426a136"
+    ],
+    "total_length": 443
+  }
+}

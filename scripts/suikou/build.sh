@@ -61,6 +61,8 @@ xcrun metallib "$SHADER_TMP/BorderBeam.air" -o "$APP/Contents/Resources/SuikouBe
 rm -rf "$SHADER_TMP"
 # Sparkle（隨口的自動更新，docs/dictation.md §13）：動態 framework，裡面有 Autoupdate、Updater.app、XPC 服務；ditto 保留符號連結
 ditto "$BIN_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+# 錄音豆程式庫 OpenBeanKit（Apache-2.0，docs/dictation.md §14）
+{ printf '\n\n---- OpenBeanKit（openbean／beanmic，Apache-2.0） ----\n\n'; cat Sources/OpenBeanKit/NOTICE.txt; printf '\n'; cat Sources/OpenBeanKit/LICENSE.txt; } >> "$APP/Contents/Resources/ThirdPartyLicenses.txt"
 printf '\n\n---- Sparkle 2 · https://sparkle-project.org ----\n\n' >> "$APP/Contents/Resources/ThirdPartyLicenses.txt"
 cat "$SCRATCH/checkouts/Sparkle/LICENSE" >> "$APP/Contents/Resources/ThirdPartyLicenses.txt" 2>/dev/null \
   || find "$SCRATCH/artifacts" -path '*Sparkle*' -name LICENSE -print -quit | xargs cat >> "$APP/Contents/Resources/ThirdPartyLicenses.txt"
