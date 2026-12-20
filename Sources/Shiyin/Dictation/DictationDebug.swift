@@ -1,0 +1,61 @@
+#if DEBUG
+import Foundation
+
+/// 語音輸入的驗證指令（docs/dictation.md §10），由 DebugControl 轉過來：
+/// - dictate start|stop|cancel|down|up：等於按下、放開（或點一下）快捷鍵；start/stop 是點一下開始、再按一下結束
+/// - dictatefile <wav> <輸出.json> [--paste] [speed=<倍速>]：音檔當麥克風跑完整流程；預設不貼，把結果寫進輸出
+/// - dictatestate <輸出.json>：目前狀態
+@MainActor
+enum DictationDebug {
+    static func handle(_ args: [String]) {
+        let controller = DictationController.shared
+        switch args[0] {
+        case "dictate":
+            switch args.count > 1 ? args[1] : "" {
+            case "start": controller.keyDown(); controller.keyUp()   // 點一下：持續聽
+            case "stop": controller.keyDown()
+            case "cancel": controller.cancel()
+            case "down": controller.keyDown()
+            case "up": controller.keyUp()
+            default: break
+            }
+        case "dictatefile":
+            guard args.count > 2 else { return }
+            let url = URL(fileURLWithPath: args[1])
+            let out = args[2]
+            let paste = args.contains("--paste")
+            let speed = args.first { $0.hasPrefix("speed=") }.flatMap { Double($0.dropFirst(6)) } ?? 1
+            let source = FileSource(url: url, speed: speed)
+            let began = Date()
+            source.onEnded = { Task { @MainActor in DictationController.shared.stop() } }
+            controller.resultSink = paste ? nil : { result in
+                write(["result": result, "seconds": Date().timeIntervalSince(began)], to: out)
+                DictationController.shared.resultSink = nil
+            }
+            controller.start(source: source)
+            if controller.phase == .idle {
+                controller.resultSink = nil
+                write(["error": controller.notice ?? "not started"], to: out)
+            } else if paste {
+                // 貼的版本：做完寫一次狀態
+                Task { @MainActor in
+                    while DictationController.shared.phase != .idle { try? await Task.sleep(for: .milliseconds(200)) }
+                    try? await Task.sleep(for: .milliseconds(800))
+                    write(DictationController.shared.debugState.merging(["seconds": Date().timeIntervalSince(began)]) { a, _ in a }, to: out)
+                }
+            }
+        case "dictatestate":
+            guard args.count > 1 else { return }
+            write(controller.debugState, to: args[1])
+        default:
+            break
+        }
+    }
+
+    private static func write(_ object: [String: Any], to path: String) {
+        guard JSONSerialization.isValidJSONObject(object),
+              let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) else { return }
+        try? data.write(to: URL(fileURLWithPath: path))
+    }
+}
+#endif

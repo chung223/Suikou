@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 /// 設定的每一頁（R108、design §82、D184）：側欄的順序、分組、圖示和顏色、搜尋用的關鍵字
 enum SettingsPage: String, CaseIterable, Identifiable {
     case provider, templates, recording, transcription, models, speakers, glossary, general, ai, enterprise, status
+    /// 隨口：語音輸入（docs/dictation.md §8）
+    case dictation
 
     var id: String { rawValue }
     static let storageKey = "settingsPage"
@@ -23,6 +25,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: String(localized: "AI 工具")
         case .enterprise: String(localized: "帳號")
         case .status: String(localized: "檢查與更新")
+        case .dictation: MeetingLanguage.ui(zh: "語音輸入", en: "Dictation")
         }
     }
 
@@ -39,6 +42,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: "puzzlepiece.extension.fill"
         case .enterprise: "person.crop.circle.fill"
         case .status: "checkmark.seal.fill"
+        case .dictation: "keyboard.fill"
         }
     }
 
@@ -55,11 +59,12 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: Color(red: 0.35, green: 0.35, blue: 0.86)
         case .enterprise: Color(red: 0.33, green: 0.45, blue: 0.62)
         case .status: Color(red: 0.2, green: 0.68, blue: 0.36)
+        case .dictation: SuikouPalette.clay
         }
     }
 
     /// 側欄的分組（組和組之間空一點）
-    static let groups: [[SettingsPage]] = [[.provider, .templates], [.recording, .transcription, .models], [.speakers, .glossary],
+    static let groups: [[SettingsPage]] = [[.provider, .templates], [.recording, .dictation, .transcription, .models], [.speakers, .glossary],
                                            [.general, .ai, .enterprise, .status]]
 
     /// 搜尋用（R108.4）：那一頁項目的名稱，加上常用的說法
@@ -91,6 +96,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: [String(localized: "讓 AI 工具讀取會議"), "MCP", "Claude Code", "Claude Desktop", "Codex"]
         case .enterprise: [String(localized: "網址"), String(localized: "登入"), String(localized: "企業伺服器"), String(localized: "拾音雲端"), String(localized: "方案"), String(localized: "登出")]
         case .status: [String(localized: "更新"), String(localized: "檢查更新"), String(localized: "目前版本"), String(localized: "環境檢查")]
+        case .dictation: ["語音輸入", "聽寫", "打字", "快捷鍵", "潤飾", "輔助使用", "dictation", "voice typing", "polish"]   // l10n-skip
         }
     }
 
@@ -224,6 +230,7 @@ struct SettingsPageView: View {
         case .ai: Form { Section { MCPSettings() } }.formStyle(.grouped)
         case .enterprise: AccountSettings()
         case .status: AdvancedSettings(part: .status)
+        case .dictation: DictationSettingsView()
         }
     }
 }

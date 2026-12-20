@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WindowSharing.install()
         DockIcon.install()
         RecordingIsland.shared.install(AppModel.shared)
+        DictationController.shared.install()   // 隨口：語音輸入（docs/dictation.md）
         #if DEBUG
         DebugControl.install()
         #endif

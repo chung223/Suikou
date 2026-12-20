@@ -1,0 +1,131 @@
+import AppKit
+import SwiftUI
+
+/// 設定 → 語音輸入（docs/dictation.md §8）
+struct DictationSettingsView: View {
+    @AppStorage(DictationSettings.enabledKey) private var enabled = false
+    @AppStorage(DictationSettings.hotKeyKey) private var storedHotKey = DictationShortcut.default.stored
+    @AppStorage(DictationSettings.polishKey) private var polish = true
+    @State private var recording = false
+    @State private var monitor: Any?
+    @State private var trusted = TextInserter.isTrusted
+    @State private var hotKeyFailed = false
+    private let trustTimer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
+
+    private var shortcut: DictationShortcut? { storedHotKey.isEmpty ? nil : DictationShortcut(stored: storedHotKey) ?? .default }
+    private var polishReason: String? { DictationPolisher.unavailableReason }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $enabled) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MeetingLanguage.ui(zh: "語音輸入", en: "Dictation"))
+                        Text(MeetingLanguage.ui(zh: "在任何 App 按快捷鍵說話，字會打在游標的位置。",
+                                                en: "Press the shortcut in any app and speak; the text is typed where your cursor is."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .onChange(of: enabled) { _, _ in refreshHotKeyStatus() }
+            }
+
+            Section {
+                LabeledContent(MeetingLanguage.ui(zh: "快捷鍵", en: "Shortcut")) {
+                    HStack(spacing: 8) {
+                        Button(recording ? MeetingLanguage.ui(zh: "請按下新的快捷鍵…", en: "Press the new shortcut…")
+                                         : (shortcut?.display ?? MeetingLanguage.ui(zh: "未設定", en: "Not set"))) {
+                            recording ? stopRecording() : startRecording()
+                        }
+                        .font(.system(.body, design: .rounded).weight(.medium))
+                        .frame(minWidth: 120)
+                        if shortcut != nil, !recording {
+                            Button(MeetingLanguage.ui(zh: "清除", en: "Clear")) { storedHotKey = ""; refreshHotKeyStatus() }
+                                .buttonStyle(.link)
+                        }
+                        if storedHotKey != DictationShortcut.default.stored, !recording {
+                            Button(MeetingLanguage.ui(zh: "恢復預設", en: "Reset")) { storedHotKey = DictationShortcut.default.stored; refreshHotKeyStatus() }
+                                .buttonStyle(.link)
+                        }
+                    }
+                }
+                Text(MeetingLanguage.ui(zh: "按住說話、放開結束；點一下則持續聽，再按一下結束。聽的時候按 Esc 取消。",
+                                        en: "Hold to talk and release to finish. Tap once to keep listening, and tap again to finish. Press Esc to cancel."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if hotKeyFailed {
+                    Text(MeetingLanguage.ui(zh: "這組快捷鍵沒辦法註冊，可能已經被其他 App 使用，換一組試試。",
+                                            en: "This shortcut couldn't be registered. Another app may be using it; try a different one."))
+                        .font(.caption).foregroundStyle(SuikouPalette.ember)
+                }
+            }
+            .disabled(!enabled)
+
+            Section {
+                Toggle(isOn: Binding(get: { polish && polishReason == nil }, set: { polish = $0 })) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MeetingLanguage.ui(zh: "AI 潤飾", en: "AI polish"))
+                        Text(polishReason ?? MeetingLanguage.ui(zh: "刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。",
+                                                                 en: "Removes filler words, adds punctuation and fixes names using your glossary. Uses the AI service set under Summarizer; types the original if it takes over 6 seconds."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .disabled(polishReason != nil)
+            }
+            .disabled(!enabled)
+
+            Section {
+                if trusted {
+                    Label(MeetingLanguage.ui(zh: "已允許輔助使用，可以直接打字", en: "Accessibility allowed, text is typed directly"),
+                          systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(SuikouPalette.sage)
+                } else {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(MeetingLanguage.ui(zh: "需要「輔助使用」權限才能直接打字", en: "Accessibility access is needed to type for you"))
+                            Text(MeetingLanguage.ui(zh: "沒有的話，結果會放在剪貼簿，要自己按 ⌘V 貼上。",
+                                                    en: "Without it, the text is put on the clipboard and you press ⌘V yourself."))
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Button(MeetingLanguage.ui(zh: "允許", en: "Allow")) { TextInserter.requestTrust() }
+                    }
+                }
+            }
+            .disabled(!enabled)
+        }
+        .formStyle(.grouped)
+        .onReceive(trustTimer) { _ in trusted = TextInserter.isTrusted }
+        .onAppear { refreshHotKeyStatus() }
+        .onDisappear { stopRecording() }
+    }
+
+    /// 錄新的快捷鍵：先放掉目前的（不然按下去會直接開始聽），按 Esc 取消
+    private func startRecording() {
+        recording = true
+        DictationHotKey.shared.register(nil)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 {   // Esc
+                stopRecording()
+                return nil
+            }
+            guard let shortcut = DictationShortcut.from(event) else { return nil }
+            storedHotKey = shortcut.stored
+            stopRecording()
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        guard recording else { return }
+        recording = false
+        DictationController.shared.applySettings()
+        refreshHotKeyStatus()
+    }
+
+    private func refreshHotKeyStatus() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            hotKeyFailed = DictationSettings.enabled && DictationSettings.shortcut != nil && !DictationHotKey.shared.isRegistered
+        }
+    }
+}

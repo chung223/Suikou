@@ -76,6 +76,8 @@ final class GlobalHotKey {
                 var hotKeyID = EventHotKeyID()
                 GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                                   MemoryLayout<EventHotKeyID>.size, nil, &hotKeyID)
+                // 隨口：語音輸入的快捷鍵（簽名 'SUIK'）有自己的處理，不是拾音的就交給下一個
+                guard hotKeyID.signature == OSType(0x5348_5949) else { return OSStatus(eventNotHandledErr) }
                 let id = hotKeyID.id
                 Task { @MainActor in
                     switch id {
