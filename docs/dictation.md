@@ -55,6 +55,7 @@ Mac 與 Windows 照同一份做，行為、文字、預設值都要一樣；平�
 - 拾音的 AI 呼叫只有 JSON 輸出的平台（Windows `GenerateJson`）：輸出格式是只有一個 `text` 字串欄位的物件，提示詞最後加一句「以 JSON 輸出，欄位 text 放整理後的文字」。Mac 若有純文字入口就用純文字、不加這句。
 - 逾時 6 秒或失敗：直接用沒潤飾的原文輸出，提示框顯示「潤飾失敗，已輸入原文」。
 - 文字很短（10 個字以內）不送潤飾，直接輸出（省時間）。
+- **英文詞校正**（2026-12-20，Mac 已做）：潤飾之前先在本機修中英夾雜的英文詞，沒開潤飾也照樣修；設定「修正中英夾雜的英文詞」預設開（鍵 `dictationFixEnglish`）。拼錯的換回常見寫法（comit→commit、pithon→Python）、大小寫與空格照詞表（line→LINE、swift UI→SwiftUI、goodle drive→Google Drive），使用者「詞彙」頁的英文詞優先。規則很緊：3 個字母以下不猜、本身是英文單字的不猜（bud、world）、兩個一樣近不猜。「是不是英文單字」查 SCOWL 詞表 `Resources/Suikou/English/english-words.txt`（6 萬多字，授權 LICENSE-SCOWL.txt）。程式 `Dictation/EnglishTermFix.swift`（從 Murmo／貼貼移植，三邊規則要一起改）；共用例子 `shared/fixtures/english-term-fix.json`，Windows 照這份比。實測（系統語音念 8 句中英夾雜，Apple 辨識）：13 個英文詞完全對 4→11，沒有改壞的。
 - 提示詞（兩平台一字不差）：
 
 ```

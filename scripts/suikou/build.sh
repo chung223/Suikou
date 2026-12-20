@@ -48,6 +48,8 @@ fi
 # 標題字體 jf open 粉圓（OFL）＋第三方授權附在原本的 ThirdPartyLicenses.txt 後面
 mkdir -p "$APP/Contents/Resources/Fonts"
 cp "$ROOT/Resources/Suikou/Fonts/"*.ttf "$APP/Contents/Resources/Fonts/"
+# 語音輸入英文詞校正用的英文單字表（EnglishTermFix，SCOWL）
+cp "$ROOT/Resources/Suikou/English/english-words.txt" "$APP/Contents/Resources/english-words.txt"
 {
   printf '\n\n==== 隨口另外使用的第三方元件 ====\n\n---- jf open 粉圓（jf open huninn）2.1 · https://github.com/justfont/open-huninn-font ----\n\n'
   cat "$ROOT/Resources/Suikou/Fonts/jf-openhuninn-LICENSE.txt"
@@ -55,6 +57,8 @@ cp "$ROOT/Resources/Suikou/Fonts/"*.ttf "$APP/Contents/Resources/Fonts/"
   cat "$ROOT/Sources/Shiyin/Vendor/BorderBeam/LICENSE.txt"
   printf '\n\n---- SwiftUI-Motion-Library（挑用四個效果）· https://github.com/BigTsung/SwiftUI-Motion-Library ----\n\n'
   cat "$ROOT/Sources/Shiyin/Vendor/SwiftUIMotion/LICENSE.txt"
+  printf '\n\n---- SCOWL 英文詞表（語音輸入英文詞校正）· http://wordlist.aspell.net/ ----\n\n'
+  cat "$ROOT/Resources/Suikou/English/LICENSE-SCOWL.txt"
 } >> "$APP/Contents/Resources/ThirdPartyLicenses.txt"
 # 隨口膠囊邊框光的著色器（BorderBeam，見 Sources/Shiyin/Vendor/BorderBeam）：用 xcrun 編（不能加 -sdk macosx，加了會找不到 Metal 工具鏈）
 SHADER_TMP="$(mktemp -d)"

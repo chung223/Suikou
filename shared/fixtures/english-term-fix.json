@@ -1,0 +1,126 @@
+{
+  "note": "語音輸入英文詞校正（Mac：Sources/Shiyin/Dictation/EnglishTermFix.swift）。englishWords 是假的英文字典：在裡面的字當成真的英文單字、不猜拼錯，結果才不受內建詞表影響。Windows 照同一份比。",
+  "englishWords": [
+    "world",
+    "spring",
+    "lock",
+    "slight",
+    "clock",
+    "piston",
+    "drive",
+    "update",
+    "feature",
+    "review",
+    "bug",
+    "app",
+    "line"
+  ],
+  "cases": [
+    {
+      "name": "拼錯或大小寫 1",
+      "input": "我用 pithon寫了一個 scrift。",
+      "expected": "我用 Python寫了一個 script。"
+    },
+    {
+      "name": "拼錯或大小寫 2",
+      "input": "Cloudfler那邊的 DNS還沒生效",
+      "expected": "Cloudflare那邊的 DNS還沒生效"
+    },
+    {
+      "name": "拼錯或大小寫 3",
+      "input": "我剛把新版傳到 Trestflight，你更新一下",
+      "expected": "我剛把新版傳到 TestFlight，你更新一下"
+    },
+    {
+      "name": "拼錯或大小寫 4",
+      "input": "這個 dadline有點趕",
+      "expected": "這個 deadline有點趕"
+    },
+    {
+      "name": "拼錯或大小寫 5",
+      "input": "麻煩幫我 dadploy到正式站",
+      "expected": "麻煩幫我 deploy到正式站"
+    },
+    {
+      "name": "拼錯或大小寫 6",
+      "input": "我已經把檔案丟到 goodle drive了",
+      "expected": "我已經把檔案丟到 Google Drive了"
+    },
+    {
+      "name": "拼錯或大小寫 7",
+      "input": "可以用 line傳給我嗎",
+      "expected": "可以用 LINE傳給我嗎"
+    },
+    {
+      "name": "拼錯或大小寫 8",
+      "input": "ICloud的空間快滿了",
+      "expected": "iCloud的空間快滿了"
+    },
+    {
+      "name": "拼錯或大小寫 9",
+      "input": "Swift UI的畫面",
+      "expected": "SwiftUI的畫面"
+    },
+    {
+      "name": "拼錯或大小寫 10",
+      "input": "老師說我已經 uptate好了。",
+      "expected": "老師說我已經 update好了。"
+    },
+    {
+      "name": "不確定的不猜：這個 feature像個 spring在做",
+      "input": "這個 feature像個 spring在做",
+      "expected": "這個 feature像個 spring在做"
+    },
+    {
+      "name": "不確定的不猜：把 lock存起來",
+      "input": "把 lock存起來",
+      "expected": "把 lock存起來"
+    },
+    {
+      "name": "不確定的不猜：這個 app的 icland要換",
+      "input": "這個 app的 icland要換",
+      "expected": "這個 app的 icland要換"
+    },
+    {
+      "name": "不確定的不猜：請寄給 Kevin",
+      "input": "請寄給 Kevin",
+      "expected": "請寄給 Kevin"
+    },
+    {
+      "name": "不確定的不猜：在家也可以刷卡。",
+      "input": "在家也可以刷卡。",
+      "expected": "在家也可以刷卡。"
+    },
+    {
+      "name": "不確定的不猜：暗中觀察圍觀 ING。",
+      "input": "暗中觀察圍觀 ING。",
+      "expected": "暗中觀察圍觀 ING。"
+    },
+    {
+      "name": "不確定的不猜：review 一下 bug",
+      "input": "review 一下 bug",
+      "expected": "review 一下 bug"
+    },
+    {
+      "name": "三個字母以下不猜、Word 照詞表",
+      "input": "把這份 KDF轉成 word",
+      "expected": "把這份 KDF轉成 Word"
+    },
+    {
+      "name": "使用者的詞優先",
+      "input": "今天在 Pastea 上面測",
+      "expected": "今天在 Pastee 上面測",
+      "words": [
+        "Pastee"
+      ]
+    },
+    {
+      "name": "使用者的寫法優先",
+      "input": "用 testflight 發",
+      "expected": "用 Testflight 發",
+      "words": [
+        "Testflight"
+      ]
+    }
+  ]
+}

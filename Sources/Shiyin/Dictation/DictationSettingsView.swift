@@ -6,6 +6,7 @@ struct DictationSettingsView: View {
     @AppStorage(DictationSettings.enabledKey) private var enabled = false
     @AppStorage(DictationSettings.hotKeyKey) private var storedHotKey = DictationShortcut.default.stored
     @AppStorage(DictationSettings.polishKey) private var polish = true
+    @AppStorage(DictationSettings.fixEnglishKey) private var fixEnglish = true
     @State private var recording = false
     @State private var monitor: Any?
     @State private var trusted = TextInserter.isTrusted
@@ -69,6 +70,14 @@ struct DictationSettingsView: View {
                     }
                 }
                 .disabled(polishReason != nil)
+                Toggle(isOn: $fixEnglish) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MeetingLanguage.ui(zh: "修正中英夾雜的英文詞", en: "Fix English words in mixed speech"))
+                        Text(MeetingLanguage.ui(zh: "把聽錯的英文詞改回常見寫法，例如 comit 改成 commit、line 改成 LINE。也照詞彙表的寫法。在這台電腦上做，不用 AI。",
+                                                en: "Corrects misheard English words, e.g. comit → commit, line → LINE, and follows your glossary. Runs on this Mac, no AI needed."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
             .disabled(!enabled)
 
