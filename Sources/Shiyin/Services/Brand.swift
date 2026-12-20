@@ -9,5 +9,7 @@ enum Brand {
     /// Application Support 底下的資料夾名（官方版 Shiyin）
     static let homeFolder = (Bundle.main.object(forInfoDictionaryKey: "SuikouHomeFolder") as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Shiyin"
     /// 鑰匙圈服務名稱的前綴：官方版維持 com.weiwei.shiyin，分支版跟著自己的 bundle id
+    /// 隨口（分支版）：不推原作者的拾音雲端帳號（引導不放帳號頁、不跳登入彈窗）
+    static var isSuikou: Bool { homeFolder == "Suikou" }
     static var keychainPrefix: String { bundleID.hasPrefix("com.weiwei.shiyin") ? "com.weiwei.shiyin" : bundleID }
 }

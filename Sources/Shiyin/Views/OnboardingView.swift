@@ -38,7 +38,8 @@ struct OnboardingView: View {
     /// 整理工具前一步「帳號」（R136.3、R136.8、design §109.3）：拾音雲端還沒開放時也有，雲端那一格停用
     /// 隨口：最前面先問用途（docs/dictation.md §12）
     private enum Page { case purpose, welcome, account, providers, done }
-    private let pages: [Page] = [.purpose, .welcome, .account, .providers, .done]
+    /// 隨口不放「帳號」那一步：拾音雲端是原作者的服務；公司伺服器之後在「設定 → 帳號」登入
+    private let pages: [Page] = Brand.isSuikou ? [.purpose, .welcome, .providers, .done] : [.purpose, .welcome, .account, .providers, .done]
     private var titles: [String] {
         pages.map {
             switch $0 {
