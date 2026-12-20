@@ -141,7 +141,7 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
 
 - **整段重新辨識（Windows 2026-12-20 試過，不做）**：放開後把整段錄音重新辨識一次，5 段裡 1 段變好、2 段變差（例如 pull request → to request）、2 段一樣，所以兩個平台都只用即時切句的結果。
 - **Windows 和官方拾音並存**：Velopack 的 packId 是 `SuikouApp`（程式裝在 `%LOCALAPPDATA%\SuikouApp`，資料在 `%LOCALAPPDATA%\Suikou`；不能用 `Suikou`，解除安裝會把資料一起刪掉）；捷徑、「應用程式」清單用「隨口／Suikou」；`.shiyin` 的檔案關聯用 `SuikouApp.Package`。分不開的只有「開啟檔案」清單的 `Applications\Shiyin.exe`（兩邊的執行檔同名）：後裝的蓋過先裝的，隨口只改名、只刪指到自己的那一份。
-- **Windows 已知問題（原作者就有，待辦）**：開過設定視窗再「結束」，程式不會真的退出（原作者 6.3.1 一樣）；影響使用再另外處理。
+- **Windows 修了原作者的「結束不會退出」**：設定、說明、提問視窗開著時按「結束」，程式不會真的退出（原作者 6.3.1 一樣）。隨口結束前先把這些視窗關掉，1 秒內結束。
 
 ## 12. 外殼設計（方向，細節做出來再定）
 

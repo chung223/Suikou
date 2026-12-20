@@ -679,6 +679,9 @@ public sealed class App : Application, Microsoft.UI.Xaml.Markup.IXamlMetadataPro
         tray?.Dispose();
         island?.Close();
         Shiyin.Suikou.DictationHost.Current?.Dispose();
+        // 開著的設定、說明、提問、回報問題、關於、會議提醒先關掉：這些視窗開著時 Exit() 之後程序不會結束，
+        // 系統匣的圖示不見了、程式卻一直留在背景（原作者 6.3.1 就有；2026-12-20 win 實測設定、說明、提問都會卡，關掉後 1 秒內結束）
+        foreach (var window in new Window?[] { settings, guide, report, about, askAll, prompt }) window?.Close();
         Exit();
     }
 }
