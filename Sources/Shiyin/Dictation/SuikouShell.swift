@@ -1,0 +1,134 @@
+import SwiftUI
+
+/// 隨口的外殼（docs/dictation.md §12）：第一次打開先問用途、選單列的語音輸入區
+
+enum SuikouPurpose: String, CaseIterable {
+    case type, meet, both
+    static let key = "suikouPurpose"
+
+    var title: String {
+        switch self {
+        case .type: MeetingLanguage.ui(zh: "打字", en: "Typing")
+        case .meet: MeetingLanguage.ui(zh: "開會", en: "Meetings")
+        case .both: MeetingLanguage.ui(zh: "兩個都要", en: "Both")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .type: MeetingLanguage.ui(zh: "在任何 App 按快捷鍵說話，字直接打在游標的位置。", en: "Press a shortcut in any app and speak; the words are typed where your cursor is.")
+        case .meet: MeetingLanguage.ui(zh: "錄下會議，轉成逐字稿，整理成摘要、決議和待辦。", en: "Record meetings, get transcripts, and turn them into summaries, decisions and to-dos.")
+        case .both: MeetingLanguage.ui(zh: "語音輸入和會議紀錄都打開。", en: "Turn on both dictation and meeting notes.")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .type: "keyboard"
+        case .meet: "waveform"
+        case .both: "square.grid.2x2"
+        }
+    }
+
+    var includesDictation: Bool { self != .meet }
+
+    /// 選了就套用：要打字就打開語音輸入；之後在設定裡隨時能改
+    func apply() {
+        UserDefaults.standard.set(rawValue, forKey: Self.key)
+        UserDefaults.standard.set(includesDictation, forKey: DictationSettings.enabledKey)
+    }
+}
+
+/// 引導第一頁：想拿隨口做什麼？三張一樣大的卡片
+struct SuikouPurposePage: View {
+    @AppStorage(SuikouPurpose.key) private var stored = ""
+    var onPick: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(MeetingLanguage.ui(zh: "先選一個，之後在設定裡隨時能改。", en: "Pick one. You can change it any time in Settings."))
+                .foregroundStyle(.secondary)
+            ForEach(SuikouPurpose.allCases, id: \.self) { purpose in
+                let selected = stored == purpose.rawValue
+                Button {
+                    purpose.apply()
+                    onPick()
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: purpose.symbol)
+                            .font(.title2)
+                            .foregroundStyle(selected ? SuikouPalette.clay : SuikouPalette.inkSoft)
+                            .frame(width: 34)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(purpose.title).font(.headline).foregroundStyle(SuikouPalette.ink)
+                            Text(purpose.detail).font(.callout).foregroundStyle(SuikouPalette.inkSoft)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                        if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(SuikouPalette.clay) }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .contentShape(Rectangle())
+                    .background(RoundedRectangle(cornerRadius: 12).fill(SuikouPalette.panel))
+                    .overlay(RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(selected ? SuikouPalette.clay : SuikouPalette.hairline, lineWidth: selected ? 1.5 : 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+/// 選單列最上面的「語音輸入」區（§12）：狀態、快捷鍵、複製上一次。語音輸入關著時只有一行「打開語音輸入」
+struct DictationMenuSection: View {
+    @AppStorage(DictationSettings.enabledKey) private var enabled = false
+    @AppStorage(DictationSettings.hotKeyKey) private var storedHotKey = DictationShortcut.default.stored
+    let controller = DictationController.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Circle().fill(dotColor).frame(width: 8, height: 8)
+                Text(MeetingLanguage.ui(zh: "語音輸入", en: "Dictation")).font(.headline)
+                Spacer()
+                if enabled, let shortcut = DictationSettings.shortcut {
+                    Text(shortcut.display)
+                        .font(.system(.callout, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(SuikouPalette.hairline))
+                }
+            }
+            Text(statusText).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if enabled {
+                Button(MeetingLanguage.ui(zh: "複製上一次語音輸入", en: "Copy last dictation")) { controller.copyLast() }
+                    .buttonStyle(.plain)
+                    .disabled(controller.lastResult == nil)
+                    .foregroundStyle(controller.lastResult == nil ? .tertiary : .primary)
+            } else {
+                Button(MeetingLanguage.ui(zh: "打開語音輸入", en: "Turn on dictation")) { enabled = true }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(SuikouPalette.clay)
+            }
+        }
+    }
+
+    private var dotColor: Color {
+        if !enabled { return Color.secondary.opacity(0.4) }
+        return controller.phase == .idle ? SuikouPalette.sage : SuikouPalette.ember
+    }
+
+    private var statusText: String {
+        guard enabled else { return MeetingLanguage.ui(zh: "目前關著。", en: "Currently off.") }
+        switch controller.phase {
+        case .listening: return MeetingLanguage.ui(zh: "聆聽中…", en: "Listening…")
+        case .finishing, .polishing: return MeetingLanguage.ui(zh: "整理中…", en: "Tidying up…")
+        case .idle:
+            if AppModel.shared.recorder.isRecording {
+                return MeetingLanguage.ui(zh: "錄音中，語音輸入先暫停。", en: "Paused while recording a meeting.")
+            }
+            return MeetingLanguage.ui(zh: "按住快捷鍵說話，放開就打字。", en: "Hold the shortcut and speak; release to type.")
+        }
+    }
+}

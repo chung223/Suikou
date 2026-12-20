@@ -44,6 +44,8 @@ struct MenuBarContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            DictationMenuSection()   // 隨口：上半語音輸入、下半會議（docs/dictation.md §12）
+            Divider()
             recording
             Divider()
             jobs

@@ -12,6 +12,7 @@ struct OnboardingView: View {
     @AppStorage(AppSettings.providerKey) private var storedProvider = ""
     @State private var step: Int
     @State private var micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+    @State private var axTrusted = TextInserter.isTrusted
     @State private var notificationsAllowed: Bool?
     @State private var speechInstalled: Bool?
     @State private var speechInstalling = false
@@ -35,11 +36,13 @@ struct OnboardingView: View {
 
     /// 三步（R44.6、design §33.4、D111）：權限（開頭是原本歡迎頁的三句話）、整理工具（先問平常用哪個 AI）、開始（模型在背景下載）；
     /// 整理工具前一步「帳號」（R136.3、R136.8、design §109.3）：拾音雲端還沒開放時也有，雲端那一格停用
-    private enum Page { case welcome, account, providers, done }
-    private let pages: [Page] = [.welcome, .account, .providers, .done]
+    /// 隨口：最前面先問用途（docs/dictation.md §12）
+    private enum Page { case purpose, welcome, account, providers, done }
+    private let pages: [Page] = [.purpose, .welcome, .account, .providers, .done]
     private var titles: [String] {
         pages.map {
             switch $0 {
+            case .purpose: MeetingLanguage.ui(zh: "想拿隨口做什麼？", en: "What will you use Suikou for?")
             case .welcome: String(localized: "歡迎使用拾音")
             case .account: String(localized: "帳號")
             case .providers: String(localized: "整理工具")
@@ -61,6 +64,7 @@ struct OnboardingView: View {
                 .padding(.bottom, 12)
             Group {
                 switch pages[min(step, pages.count - 1)] {
+                case .purpose: SuikouPurposePage { step += 1 }
                 case .welcome: permissions
                 case .account: account
                 case .providers: providers
@@ -140,6 +144,14 @@ struct OnboardingView: View {
                     let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
                     notificationsAllowed = granted
                 }
+            }
+            // 隨口：要打字才問輔助使用（docs/dictation.md §6）
+            if UserDefaults.standard.bool(forKey: DictationSettings.enabledKey) {
+                permissionRow(icon: "keyboard", title: MeetingLanguage.ui(zh: "輔助使用", en: "Accessibility"),
+                              detail: MeetingLanguage.ui(zh: "語音輸入要用它把字打進其他 App；沒有的話會放在剪貼簿。",
+                                                         en: "Dictation uses it to type into other apps; without it the text goes to the clipboard."),
+                              status: axTrusted ? String(localized: "已允許") : nil) { TextInserter.requestTrust() }
+                    .onReceive(Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()) { _ in axTrusted = TextInserter.isTrusted }
             }
             // 「錄製系統音訊」不放按鈕（畫面檢視 O-2）：macOS 的清單要等拾音第一次錄電腦聲音之後才會出現拾音
             HStack(alignment: .top, spacing: 14) {
