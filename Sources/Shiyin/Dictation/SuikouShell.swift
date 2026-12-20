@@ -48,7 +48,7 @@ struct SuikouPurposePage: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(MeetingLanguage.ui(zh: "先選一個，之後在設定裡隨時能改。", en: "Pick one. You can change it any time in Settings."))
                 .foregroundStyle(.secondary)
-            ForEach(SuikouPurpose.allCases, id: \.self) { purpose in
+            ForEach(Array(SuikouPurpose.allCases.enumerated()), id: \.element) { index, purpose in
                 let selected = stored == purpose.rawValue
                 Button {
                     purpose.apply()
@@ -74,7 +74,10 @@ struct SuikouPurposePage: View {
                     .overlay(RoundedRectangle(cornerRadius: 12)
                         .strokeBorder(selected ? SuikouPalette.clay : SuikouPalette.hairline, lineWidth: selected ? 1.5 : 1))
                 }
-                .buttonStyle(.plain)
+                // 動畫（SwiftUI-Motion，Vendor/SwiftUIMotion）：第一次出現依序浮上來、滑鼠移上去輕輕浮起、按下縮一點
+                .buttonStyle(.pressable(scale: 0.985))
+                .hoverLift()
+                .staggeredAppear(index: index, delayPerItem: 0.07, distance: 14)
             }
         }
     }

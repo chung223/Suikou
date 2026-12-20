@@ -137,7 +137,7 @@ final class DictationController {
             return
         }
         if source == nil, AVCaptureDevice.authorizationStatus(for: .audio) == .denied {
-            show(MeetingLanguage.ui(zh: "隨口沒有麥克風權限", en: "Suikou doesn't have microphone access"))
+            show(MeetingLanguage.ui(zh: "隨口沒有麥克風權限", en: "Suikou doesn't have microphone access"), problem: true)
             return
         }
         finals = []
@@ -156,7 +156,7 @@ final class DictationController {
         do {
             try input.start()
         } catch {
-            show(MeetingLanguage.ui(zh: "麥克風打不開", en: "Couldn't open the microphone"))
+            show(MeetingLanguage.ui(zh: "麥克風打不開", en: "Couldn't open the microphone"), problem: true)
             return
         }
         mic = input
@@ -234,7 +234,7 @@ final class DictationController {
         guard !raw.isEmpty else {
             reset()
             resultSink?("")
-            show(MeetingLanguage.ui(zh: "沒聽到聲音", en: "Didn't hear anything"))
+            show(MeetingLanguage.ui(zh: "沒聽到聲音", en: "Didn't hear anything"), problem: true)
             return
         }
         var result = raw
@@ -258,7 +258,7 @@ final class DictationController {
         if outcome == .copiedOnly {
             show(MeetingLanguage.ui(zh: "已複製，按 ⌘V 貼上", en: "Copied. Press ⌘V to paste."), needsTrust: true)
         } else if polishFailed {
-            show(MeetingLanguage.ui(zh: "潤飾失敗，已輸入原文", en: "Polishing failed, typed the original text"))
+            show(MeetingLanguage.ui(zh: "潤飾失敗，已輸入原文", en: "Polishing failed, typed the original text"), problem: true)
         }
     }
 
@@ -293,7 +293,17 @@ final class DictationController {
 
     func showNotice(_ message: String) { show(message) }
 
-    private func show(_ message: String, needsTrust: Bool = false) {
+    /// 出錯的提示每出現一次加一：提示框左右搖一下（SwiftUI-Motion 的 Shake）
+    private(set) var problemCount = 0
+
+    private func show(_ message: String, needsTrust: Bool = false, problem: Bool = false) {
+        if problem {
+            // 等提示框換好內容、站穩了再搖：跟提示同一刻觸發的話，那幾下會被淡入吃掉（實測量不到位移）
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(400))
+                self?.problemCount += 1
+            }
+        }
         notice = message
         noticeNeedsTrust = needsTrust
         noticeTask?.cancel()
@@ -330,7 +340,7 @@ final class DictationController {
          "notice": notice ?? NSNull(), "trusted": TextInserter.isTrusted, "enabled": DictationSettings.enabled,
          "hotKey": DictationHotKey.shared.current?.display ?? NSNull(), "hotKeyRegistered": DictationHotKey.shared.isRegistered,
          "hotKeyStatus": Int(DictationHotKey.shared.status), "polish": DictationSettings.polish,
-         "polishUnavailable": DictationPolisher.unavailableReason ?? NSNull()]
+         "polishUnavailable": DictationPolisher.unavailableReason ?? NSNull(), "problemCount": problemCount]
     }
 }
 

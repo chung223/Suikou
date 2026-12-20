@@ -53,6 +53,8 @@ cp "$ROOT/Resources/Suikou/Fonts/"*.ttf "$APP/Contents/Resources/Fonts/"
   cat "$ROOT/Resources/Suikou/Fonts/jf-openhuninn-LICENSE.txt"
   printf '\n\n---- BorderBeam 1.0.0 · https://github.com/ismnoiet/border-beam-ios ----\n\n'
   cat "$ROOT/Sources/Shiyin/Vendor/BorderBeam/LICENSE.txt"
+  printf '\n\n---- SwiftUI-Motion-Library（挑用四個效果）· https://github.com/BigTsung/SwiftUI-Motion-Library ----\n\n'
+  cat "$ROOT/Sources/Shiyin/Vendor/SwiftUIMotion/LICENSE.txt"
 } >> "$APP/Contents/Resources/ThirdPartyLicenses.txt"
 # 隨口膠囊邊框光的著色器（BorderBeam，見 Sources/Shiyin/Vendor/BorderBeam）：用 xcrun 編（不能加 -sdk macosx，加了會找不到 Metal 工具鏈）
 SHADER_TMP="$(mktemp -d)"

@@ -95,6 +95,8 @@ struct DictationCapsule: View {
                             colors: BeamPalette.single(SuikouPalette.clay), intensity: 0.55,
                             timing: BeamTiming(rotateDuration: 4.5, lineDuration: 3, fade: 0.8))
                 .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+                // 出錯的提示（沒聽到聲音、麥克風打不開…）左右輕搖一下；一般提示不搖
+                .shake(trigger: controller.problemCount, amplitude: 6)
                 .animation(.easeInOut(duration: 0.35), value: controller.phase)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

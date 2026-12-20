@@ -39,7 +39,7 @@ let package = Package(
                 "OpenBeanKit",
             ],
             path: "Sources/Shiyin",
-            exclude: ["Vendor/BorderBeam/LICENSE.txt"],
+            exclude: ["Vendor/BorderBeam/LICENSE.txt", "Vendor/SwiftUIMotion/LICENSE.txt"],
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
