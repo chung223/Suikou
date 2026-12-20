@@ -28,7 +28,7 @@ public sealed class SuikouBrandTests
     {
         Assert.Equal("Suikou", Brand.DataFolder);
         Assert.NotEqual("shiyin-debug", Brand.DebugPipe);
-        Assert.False(Brand.CheckUpstreamUpdates);
+        Assert.NotEqual("ShiyinApp", Brand.PackId);   // 自動更新改從隨口自己的 Releases 拿（SuikouUpdateTests）
         Assert.False(Brand.SendUsageStats);
     }
 }

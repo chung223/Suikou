@@ -13,9 +13,10 @@ namespace Shiyin.Platform;
 public static class Shortcuts
 {
     /// <summary>Velopack 給的 AppUserModelID（velopack.&lt;packId&gt;）：工作列把捷徑和執行中的拾音歸成同一組</summary>
-    const string AppUserModelId = "velopack.ShiyinApp";
-    const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShiyinApp";
-    static readonly string[] Names = ["拾音", "Shiyin"];  // l10n-skip
+    // 隨口：自己的 packId 和名稱（官方是 ShiyinApp、拾音／Shiyin）。照抄官方的名稱會在安裝時刪掉、改名官方拾音的捷徑
+    const string AppUserModelId = "velopack." + Shiyin.Suikou.Brand.PackId;
+    const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + Shiyin.Suikou.Brand.PackId;
+    static readonly string[] Names = Shiyin.Suikou.Brand.AppNames;
 
     static string[] Folders =>
     [
@@ -26,7 +27,7 @@ public static class Shortcuts
     /// <summary>是不是安裝好的拾音（%LOCALAPPDATA%\ShiyinApp\current\Shiyin.exe），開發版不動使用者的捷徑</summary>
     public static bool IsInstalledApp => Environment.ProcessPath is { } exe
         && Path.GetDirectoryName(exe) is { } dir && Path.GetFileName(dir) == "current"
-        && Path.GetFileName(Path.GetDirectoryName(dir)) == "ShiyinApp";
+        && Path.GetFileName(Path.GetDirectoryName(dir)) == Shiyin.Suikou.Brand.PackId;
 
     /// <summary>安裝時：開始功能表和桌面各建一個，指到目前的 Shiyin.exe</summary>
     public static void Create(string name)

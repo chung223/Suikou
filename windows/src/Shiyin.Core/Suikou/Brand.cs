@@ -30,8 +30,31 @@ public static partial class Brand
     /// </summary>
     public static bool IsSuikou { get; set; }
 
-    /// <summary>不檢查原作者的更新（§0）</summary>
-    public static readonly bool CheckUpstreamUpdates = false;
+    /// <summary>
+    /// Velopack 的 packId：程式裝在 %LOCALAPPDATA%\SuikouApp（官方是 ShiyinApp，兩個不會互相蓋掉）。
+    /// 不能用 Suikou：Velopack 解除安裝時整個資料夾刪掉，而會議、設定放在 %LOCALAPPDATA%\Suikou（DataFolder）
+    /// </summary>
+    public const string PackId = "SuikouApp";
+    /// <summary>捷徑、「設定 → 應用程式」清單裡用過的名稱（中文、簡體、英文介面）；官方拾音的捷徑不碰</summary>
+    public static readonly string[] AppNames = [NameZh, NameHans, NameEn];
+
+    /// <summary>自動更新的來源（官方是 juinwei7/Shiyin，它的更新會把隨口換回拾音）：同 Mac，放在 chung223/Suikou 的 Releases</summary>
+    public const string UpdateRepository = "https://github.com/chung223/Suikou";
+    /// <summary>Release 的標籤（官方 Windows 是 win-v&lt;版本&gt;）：和 Mac 同一個 suikou-v&lt;版本&gt;（scripts/suikou/release.sh）</summary>
+    public static string ReleaseTag(string version) => "suikou-v" + version;
+    /// <summary>同一個 Release 裡簽過的更新說明（pack.ps1 寫的 shiyin-update-win-&lt;架構&gt;.json，名稱沿用上游）</summary>
+    public static string UpdateManifestUrl(string version, string arch) => $"{UpdateRepository}/releases/download/{ReleaseTag(version)}/shiyin-update-win-{arch}.json";
+
+    /// <summary>
+    /// 更新金鑰的公鑰（ECDSA P-256，scripts/windows/update-key.cs keygen，2026-12-20 在 win 產生）：app 套用更新前驗證更新說明的簽章。
+    /// 私鑰只在發版用的那台 Windows 的認證管理員（men.chung.suikou.update-key，scripts/suikou/update-key-store.ps1），不進 repo
+    /// </summary>
+    public const string UpdatePublicKey = """
+        -----BEGIN PUBLIC KEY-----
+        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE+fv4io3NEu/YIFDGQHZG6zkHYCTg
+        y/2ajy0CmyjbjY9Dhdag2+de4y77HMt3mzzammG9rtpNPdMnbXx3F/Y5fg==
+        -----END PUBLIC KEY-----
+        """;
     /// <summary>不送匿名使用統計（§0、§9）：就算建置時帶了統計網址也不送</summary>
     public static readonly bool SendUsageStats = false;
     /// <summary>「回報問題」會開原作者 GitHub 的 issue：分支版先拿掉（設定的按鈕、使用說明那一條）</summary>

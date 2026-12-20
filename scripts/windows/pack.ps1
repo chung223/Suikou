@@ -3,8 +3,9 @@
 #   pwsh scripts/windows/pack.ps1 -Version 3.6.0 -Arch x64 -Whisper build\whisper-x64 -Out dist\win-x64
 # 簽章要環境變數 SHIYIN_UPDATE_KEY（更新金鑰的私鑰 PEM）；沒有時不簽（只能自己測，不能發布）
 # 匿名使用統計的網址：環境變數 SHIYIN_USAGE_URL（design-windows §12.10，CI 是 GitHub 的 repository variable）；沒有時建出不送統計的版本
+# 隨口（分支版）：版本號不給時讀 scripts/suikou/VERSION（同 Mac）；簽章、發布用 scripts/suikou/pack-windows.ps1
 param(
-    [Parameter(Mandatory)][string]$Version,
+    [string]$Version,
     [ValidateSet('x64', 'arm64')][string]$Arch = 'x64',
     [Parameter(Mandatory)][string]$Whisper,
     [string]$Out = "dist\win-$Arch",
@@ -13,6 +14,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if (-not $Version) { $Version = (Get-Content (Join-Path $root 'scripts\suikou\VERSION') -Raw).Trim() }
+# 隨口：安裝的 id、名稱、安裝檔名。packId 不能是 Suikou：Velopack 解除安裝會刪掉 %LOCALAPPDATA%\<packId>，而資料在 %LOCALAPPDATA%\Suikou
+#（windows/src/Shiyin.Core/Suikou/Brand.cs 的 PackId 要一樣）
+$packId = 'SuikouApp'; $packTitle = '隨口'; $packAuthors = 'chung223'; $setupName = "Suikou-$Version-win-$Arch-Setup.exe"
 $publish = Join-Path ([System.IO.Path]::GetTempPath()) "shiyin-publish-$Arch"
 if (Test-Path $publish) { Remove-Item -Recurse -Force $publish }
 
@@ -40,11 +45,11 @@ if ($onnx.Count -ne 1) { throw "onnxruntime.dll 應該只有一份：$($onnx.Ful
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 dotnet tool update -g vpk --version 1.2.161
 # 捷徑不給 Velopack 建：它只能用固定的名稱，app 的安裝 hook 依介面語言建「拾音」或「Shiyin」（Shortcuts.cs）
-vpk pack --packId ShiyinApp --packVersion $Version --packDir $publish --mainExe Shiyin.exe --packTitle '拾音' --packAuthors 'juinwei7' --shortcuts None `
+vpk pack --packId $packId --packVersion $Version --packDir $publish --mainExe Shiyin.exe --packTitle $packTitle --packAuthors $packAuthors --shortcuts None `
     --icon (Join-Path $root 'windows\src\Shiyin.App\Assets\Shiyin.ico') --channel "win-$Arch" --outputDir $Out
 if ($LASTEXITCODE -ne 0) { throw 'vpk pack 失敗' }
 $setup = Get-ChildItem $Out -Filter '*-Setup.exe' | Select-Object -First 1
-Move-Item $setup.FullName (Join-Path $Out "Shiyin-$Version-win-$Arch-Setup.exe") -Force
+Move-Item $setup.FullName (Join-Path $Out $setupName) -Force
 
 # 更新說明：版本、架構、每個套件檔的大小和 SHA-256，用更新金鑰簽（app 套用前驗證，§14.2）
 # 一定要是陣列：第一版只有一個套件檔時是字串，@packages 會把它拆成一個一個字元

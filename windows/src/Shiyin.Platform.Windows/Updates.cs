@@ -12,7 +12,7 @@ namespace Shiyin.Platform;
 /// </summary>
 public sealed class VelopackUpdates : IUpdatePlatform
 {
-    public const string Repository = "https://github.com/juinwei7/Shiyin";
+    public const string Repository = Shiyin.Suikou.Brand.UpdateRepository;   // 隨口：chung223/Suikou（官方是 juinwei7/Shiyin）
 
     readonly UpdateManager manager;
     readonly HttpClient http;
@@ -53,7 +53,8 @@ public sealed class VelopackUpdates : IUpdatePlatform
     /// <summary>同一個 Release 的 shiyin-update-win-&lt;架構&gt;.json 和 .sig（tag 是 win-v&lt;版本&gt;，D51）</summary>
     public async Task<(byte[] Manifest, string Signature)> FetchManifest(string version, CancellationToken cancel)
     {
-        var baseUrl = testSource is null ? $"{Repository}/releases/download/win-v{version}/shiyin-update-win-{Arch}.json" : $"{testSource}/shiyin-update-win-{Arch}.json";
+        // 隨口：標籤是 suikou-v<版本>，和 Mac 同一個 Release
+        var baseUrl = testSource is null ? Shiyin.Suikou.Brand.UpdateManifestUrl(version, Arch) : $"{testSource}/shiyin-update-win-{Arch}.json";
         var manifest = await http.GetByteArrayAsync(baseUrl, cancel);
         var signature = await http.GetStringAsync(baseUrl + ".sig", cancel);
         return (manifest, signature);

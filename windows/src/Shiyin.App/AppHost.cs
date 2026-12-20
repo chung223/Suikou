@@ -206,13 +206,13 @@ public sealed class AppHost
         Ask = new AskService(Db, Settings, Llm) { Usage = Usage };
         Notifier = new Notifier(this);
         string? updateSource = null;
-        var updateKey = UpdateKey.Public;
+        var updateKey = Shiyin.Suikou.Brand.UpdatePublicKey;   // 隨口：自己的更新金鑰（官方是 UpdateKey.Public）
 #if UPDATE_TEST
         // 測試更新的建置（pack.ps1 -UpdateTest，design-windows §14.2）：更新來源和公鑰從環境變數讀，正式版不會編進來
         updateSource = Environment.GetEnvironmentVariable("SHIYIN_UPDATE_SOURCE");
         updateKey = Environment.GetEnvironmentVariable("SHIYIN_UPDATE_PUBLIC_KEY") ?? updateKey;
 #endif
-        if (!Debug && updateKey.Length > 0 && Shiyin.Suikou.Brand.CheckUpstreamUpdates)
+        if (!Debug && updateKey.Length > 0)
         {
             Updates = new VelopackUpdates(Http, updateSource);
             Updater = new Updater(Updates, updateKey, Settings, () => Recorder.IsRecording || Runner.IsBusy, Usage.UpdateEvent);
