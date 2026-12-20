@@ -7,7 +7,7 @@ enum DictationSettings {
     static let enabledKey = "dictationEnabled"
     static let hotKeyKey = "dictationHotKey"
     static let polishKey = "dictationPolish"
-    static let fixEnglishKey = "dictationFixEnglish"
+    static let fixTermsKey = "dictationFixTerms"
 
     private static var d: UserDefaults { .standard }
 
@@ -18,8 +18,8 @@ enum DictationSettings {
         return stored.isEmpty ? nil : DictationShortcut(stored: stored) ?? .default
     }
 
-    /// 中英夾雜的英文詞校正（EnglishTermFix）：沒設過就開
-    static var fixEnglish: Bool { d.object(forKey: fixEnglishKey) as? Bool ?? true }
+    /// 照詞彙表修專有名詞（ChineseTermFix）與中英夾雜的英文詞（EnglishTermFix）：沒設過就開
+    static var fixTerms: Bool { d.object(forKey: fixTermsKey) as? Bool ?? true }
 
     /// 沒設過：能潤飾就開（§5）
     @MainActor static var polish: Bool {
@@ -242,9 +242,10 @@ final class DictationController {
             return
         }
         var result = raw
-        // 英文詞先校正（拼錯、大小寫、空格），潤飾拿到的就是對的寫法；沒開潤飾也照樣修
-        if DictationSettings.fixEnglish {
-            result = EnglishTermFix.apply(raw, words: DictationPolisher.glossary).text
+        // 先在本機照詞彙表修專有名詞（同音字）與英文詞（拼錯、大小寫、空格），潤飾拿到的就是對的寫法；沒開潤飾也照樣修
+        if DictationSettings.fixTerms {
+            let glossary = DictationPolisher.glossary
+            result = ChineseTermFix.apply(EnglishTermFix.apply(raw, words: glossary).text, terms: glossary).text
         }
         var polishFailed = false
         if DictationSettings.polish, raw.count >= DictationPolisher.minLength {

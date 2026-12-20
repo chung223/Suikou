@@ -52,8 +52,17 @@ enum DictationPolisher {
     /// 自己的詞彙表＋公司的，去重，最多 200 個
     static var glossary: [String] {
         var seen = Set<String>()
-        return CompanyGlossary.merged(AppModel.shared.glossary.map(\.term)).filter { seen.insert($0).inserted }.prefix(200).map { $0 }
+        var terms = CompanyGlossary.merged(AppModel.shared.glossary.map(\.term))
+        #if DEBUG
+        terms += debugTerms
+        #endif
+        return terms.filter { seen.insert($0).inserted }.prefix(200).map { $0 }
     }
+
+    #if DEBUG
+    /// 驗證用（dictateterms 指令）：不寫進資料庫
+    static var debugTerms: [String] = []
+    #endif
 
     private static let format = LLMClient.OutputFormat(
         schema: #"{"type":"object","additionalProperties":false,"required":["text"],"properties":{"text":{"type":"string"}}}"#,

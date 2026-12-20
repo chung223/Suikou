@@ -5,6 +5,7 @@ import Foundation
 /// - dictate start|stop|cancel|down|up：等於按下、放開（或點一下）快捷鍵；start/stop 是點一下開始、再按一下結束
 /// - dictatefile <wav> <輸出.json> [--paste] [speed=<倍速>]：音檔當麥克風跑完整流程；預設不貼，把結果寫進輸出
 /// - dictatestate <輸出.json>：目前狀態
+/// - dictateterms <詞,詞,…>|off：驗證用的詞彙表，加在使用者的詞彙表後面（不寫進資料庫）
 @MainActor
 enum DictationDebug {
     static func handle(_ args: [String]) {
@@ -44,6 +45,9 @@ enum DictationDebug {
                     write(DictationController.shared.debugState.merging(["seconds": Date().timeIntervalSince(began)]) { a, _ in a }, to: out)
                 }
             }
+        case "dictateterms":
+            guard args.count > 1 else { return }
+            DictationPolisher.debugTerms = args[1] == "off" ? [] : args[1].split(separator: ",").map(String.init)
         case "dictatestate":
             guard args.count > 1 else { return }
             write(controller.debugState, to: args[1])
