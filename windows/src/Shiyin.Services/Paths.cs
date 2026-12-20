@@ -24,7 +24,7 @@ public sealed class ShiyinPaths
             return new ShiyinPaths(custom);
         }
         if (!OperatingSystem.IsWindows()) throw new InvalidOperationException("SHIYIN_HOME is required outside Windows");  // l10n-skip
-        return new ShiyinPaths(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Shiyin"));
+        return new ShiyinPaths(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Shiyin.Suikou.Brand.DataFolder));
     }
 
     public string Models => Path.Combine(Home, "models");

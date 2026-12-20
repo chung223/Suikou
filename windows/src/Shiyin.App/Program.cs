@@ -19,6 +19,7 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        Shiyin.Localization.L.Rebrand = true;   // 隨口（分支版）：介面上的「拾音」顯示成「隨口」（docs/dictation.md §0）
 #if DEBUG
         // 驗證用：啟動時丟出的例外都記下來（%TEMP%\shiyin-exceptions.log），WinUI 在啟動中當掉時只看得到 0xc000027b
         var trace = Path.Combine(Path.GetTempPath(), "shiyin-exceptions.log");
@@ -48,7 +49,7 @@ public static class Program
             })
             .Run();
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        var instance = AppInstance.FindOrRegisterForKey("ShiyinMain");
+        var instance = AppInstance.FindOrRegisterForKey(Shiyin.Suikou.Brand.InstanceKey);
         if (!instance.IsCurrent)
         {
             // 在別的執行緒等轉送完成（直接在 STA 的主執行緒上 Wait 可能卡住）

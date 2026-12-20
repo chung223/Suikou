@@ -7,11 +7,11 @@ if (args.Length == 0)
     Console.Error.WriteLine("usage: shiyinctl <command> [args...]");
     return 2;
 }
-using var pipe = new NamedPipeClientStream(".", "shiyin-debug", PipeDirection.InOut);
+using var pipe = new NamedPipeClientStream(".", "suikou-debug", PipeDirection.InOut);   // 隨口（分支版）的管道，同 Brand.DebugPipe
 try { pipe.Connect(5000); }
 catch (TimeoutException)
 {
-    Console.Error.WriteLine("Shiyin (DEBUG) is not running");
+    Console.Error.WriteLine("Suikou (DEBUG) is not running");
     return 1;
 }
 using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, leaveOpen: true) { AutoFlush = true };

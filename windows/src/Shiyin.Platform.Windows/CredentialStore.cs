@@ -11,7 +11,7 @@ namespace Shiyin.Platform;
 /// </summary>
 public sealed class CredentialStore : IKeyStore
 {
-    public const string Service = "com.weiwei.shiyin.apikey";
+    public const string Service = Shiyin.Suikou.Brand.CredentialService;
 
     static string Target(string account) => $"{Service}/{account}";
 

@@ -18,7 +18,7 @@ namespace Shiyin.App.Debug;
 /// </summary>
 public static partial class ControlPipe
 {
-    public const string Name = "shiyin-debug";
+    public const string Name = Shiyin.Suikou.Brand.DebugPipe;
 
     /// <summary>控制通道的 export 進行中的匯出（exportcancel 取消，R120）</summary>
     static CancellationTokenSource? debugExport;

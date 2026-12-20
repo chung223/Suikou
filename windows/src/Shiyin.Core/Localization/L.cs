@@ -42,7 +42,9 @@ public static partial class L
     }
 
     /// <summary>沒有插值的文字</summary>
-    public static string T(string key)
+    public static string T(string key) => Display(Lookup(key));
+
+    static string Lookup(string key)
     {
         if (English) return table.TryGetValue(key, out var v) ? v : key;
         if (!Simplified) return key;
@@ -50,7 +52,7 @@ public static partial class L
     }
 
     /// <summary>不查表的中文（程式裡寫好的兩種語言、範本名稱、更新說明）：簡體介面執行時轉（M§48.3）</summary>
-    public static string Ui(string zh) => Simplified ? converted.GetOrAdd(zh, Shiyin.Text.ChineseScript.ToSimplifiedUI) : zh;
+    public static string Ui(string zh) => Display(Simplified ? converted.GetOrAdd(zh, Shiyin.Text.ChineseScript.ToSimplifiedUI) : zh);
 
     /// <summary>有插值的文字：<c>L.F("找不到 %@ 指令", name)</c>。英文有單複數時看第一個整數</summary>
     public static string F(string key, params object?[] args)
@@ -58,7 +60,7 @@ public static partial class L
         if (English && plurals.TryGetValue(key, out var p))
         {
             var count = args.FirstOrDefault(a => a is int or long);
-            return Format(count is not null && Convert.ToInt64(count, CultureInfo.InvariantCulture) == 1 ? p.One : p.Other, args);
+            return Format(Display(count is not null && Convert.ToInt64(count, CultureInfo.InvariantCulture) == 1 ? p.One : p.Other), args);
         }
         return Format(T(key), args);
     }

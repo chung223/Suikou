@@ -161,7 +161,7 @@ public sealed class AppHost
         Usage = new UsageStats(Paths.Usage, Settings, Http,
             () => new UsageStats.AppInfo(Version, SystemInfo.UsageOs(), SystemInfo.CpuName(), MeetingLanguages.InterfaceCode))
         {
-            Url = Debug ? null : BuiltUsageUrl, AlwaysOffered = Debug,
+            Url = Debug || !Shiyin.Suikou.Brand.SendUsageStats ? null : BuiltUsageUrl, AlwaysOffered = Debug,
         };
         var engines = new SpeechEngines(Models, () => Gpu.QwenRuntime, Gpu);
         var power = new PowerRequests();
@@ -212,7 +212,7 @@ public sealed class AppHost
         updateSource = Environment.GetEnvironmentVariable("SHIYIN_UPDATE_SOURCE");
         updateKey = Environment.GetEnvironmentVariable("SHIYIN_UPDATE_PUBLIC_KEY") ?? updateKey;
 #endif
-        if (!Debug && updateKey.Length > 0)
+        if (!Debug && updateKey.Length > 0 && Shiyin.Suikou.Brand.CheckUpstreamUpdates)
         {
             Updates = new VelopackUpdates(Http, updateSource);
             Updater = new Updater(Updates, updateKey, Settings, () => Recorder.IsRecording || Runner.IsBusy, Usage.UpdateEvent);

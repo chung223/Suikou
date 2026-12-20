@@ -566,6 +566,7 @@ public static class OtherWindows
         grid.Children.Add(Ui.Column(4,
             Ui.Heading(L.T("拾音"), MeetingLanguage.Zh, 26),
             Ui.Text(L.F("版本 %@", host.Version), 14, color: Ui.Secondary),
+            Ui.Text(Shiyin.Suikou.Brand.ModifiedNotice, 13, color: Ui.Secondary),   // 隨口（分支版）的修改聲明
             Ui.Text(L.T("拾音是 AGPL-3.0 授權的開源軟體，不提供任何保證，原始碼在 GitHub。用到下列軟體和模型："), 13, color: Ui.Secondary)));
         var list = new ScrollViewer { Content = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, FontSize = 12 } };
         Grid.SetRow(list, 1);

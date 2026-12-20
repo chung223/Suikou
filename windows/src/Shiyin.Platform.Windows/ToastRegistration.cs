@@ -9,8 +9,8 @@ namespace Shiyin.Platform;
 /// </summary>
 public static class ToastRegistration
 {
-    public const string AppId = "Weiwei.Shiyin";
-    public const string Scheme = "shiyin";
+    public const string AppId = Shiyin.Suikou.Brand.ToastAppId;
+    public const string Scheme = Shiyin.Suikou.Brand.UrlScheme;
     const string AppIdKey = @"Software\Classes\AppUserModelId\" + AppId;
     const string ProtocolKey = @"Software\Classes\" + Scheme;
 

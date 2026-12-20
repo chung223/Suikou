@@ -8,7 +8,7 @@ namespace Shiyin.Services;
 /// </summary>
 public sealed class NotificationLinks
 {
-    public const string Scheme = "shiyin";
+    public const string Scheme = Shiyin.Suikou.Brand.UrlScheme;
 
     public abstract record Link
     {
@@ -27,7 +27,9 @@ public sealed class NotificationLinks
     /// <summary>每次啟動隨機產生、只放記憶體</summary>
     public string Token { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
 
-    public static bool IsLink(string argument) => argument.StartsWith(Scheme + ":", StringComparison.OrdinalIgnoreCase);
+    // 隨口（分支版）：自己的通知用 suikou:，原本的 shiyin:（AI 工具拿到的會議連結）也認得
+    public static bool IsLink(string argument) => argument.StartsWith(Scheme + ":", StringComparison.OrdinalIgnoreCase)
+        || argument.StartsWith("shiyin:", StringComparison.OrdinalIgnoreCase);
 
     public static string OpenMeeting(long meetingId) => $"{Scheme}:open?meeting={meetingId}";
 
