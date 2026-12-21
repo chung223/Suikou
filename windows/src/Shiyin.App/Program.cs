@@ -363,6 +363,7 @@ public sealed class App : Application, Microsoft.UI.Xaml.Markup.IXamlMetadataPro
 
     /// <summary>開著的設定視窗（DEBUG 控制通道的 state、settingssearch 用）</summary>
     public SettingsWindow? Settings => settings;
+    public Window? OnboardingWindow => onboarding;
 
     /// <summary>
     /// 打開設定（R108）。page：要直接打開的那一頁（SettingsPages 的代號、0～10、舊的頁名）；沒給時停在上次那一頁（R108.5）。

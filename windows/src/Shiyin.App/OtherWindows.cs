@@ -16,17 +16,18 @@ public static class OtherWindows
     // MARK: 首次使用引導（R10.2、R44.6、M§33.4）：權限 → 整理工具 → 開始，三步；模型從引導打開就在背景下載，不佔一步。
     // 拾音雲端開放時在整理工具前多一步「帳號」（R136.3、M§109.3）
 
-    enum OnboardingPage { Welcome, Account, Providers, Done }
+    enum OnboardingPage { Purpose, Welcome, Account, Providers, Done }
 
     public static Window Onboarding(AppHost host, Action close)
     {
         var window = new Window { Title = L.T("歡迎使用拾音") };
         // 帳號那一步一律有（R136.8：拾音雲端還沒開放時雲端那一格停用）
         // 隨口不放「帳號」那一步：拾音雲端是原作者的服務（同 Mac）
-        OnboardingPage[] pages = Shiyin.Suikou.Brand.IsSuikou ? [OnboardingPage.Welcome, OnboardingPage.Providers, OnboardingPage.Done]
+        OnboardingPage[] pages = Shiyin.Suikou.Brand.IsSuikou ? [OnboardingPage.Purpose, OnboardingPage.Welcome, OnboardingPage.Providers, OnboardingPage.Done]
             : [OnboardingPage.Welcome, OnboardingPage.Account, OnboardingPage.Providers, OnboardingPage.Done];
         var titles = pages.Select(p => p switch
         {
+            OnboardingPage.Purpose => Shiyin.Suikou.SuikouPurpose.PageTitle,   // 隨口：先問用途（docs/dictation.md §12）
             OnboardingPage.Welcome => L.T("歡迎使用拾音"),
             OnboardingPage.Account => L.T("帳號"),
             OnboardingPage.Providers => L.T("整理工具"),
@@ -72,6 +73,7 @@ public static class OtherWindows
             title.Text = titles[step];
             body.Child = pages[Math.Min(step, pages.Length - 1)] switch
             {
+                OnboardingPage.Purpose => Shiyin.Suikou.SuikouPurposePage.Build(host.Settings, () => { step++; Render(); }),
                 OnboardingPage.Welcome => Permissions(host),
                 // 帳號（R136.3）：拾音雲端、公司的伺服器、只用這台電腦三個一樣大；「只用這台電腦」＝下一步
                 OnboardingPage.Account => Ui.Column(14, Ui.Text(L.T("要不要登入？之後可以在「設定 → 帳號」改。"), color: Ui.Secondary),
@@ -91,6 +93,8 @@ public static class OtherWindows
         title.Margin = new Thickness(0, 0, 0, 12);
         root.Children.Add(title);
         var scroll = new ScrollViewer { Content = body };
+        // 隨口：用途卡片滑過時會放大一點，左右留空間才不會被切掉
+        if (Shiyin.Suikou.Brand.IsSuikou) (scroll.Margin, body.Margin) = (new Thickness(-10, 0, -10, 0), new Thickness(10, 0, 10, 10));
         Grid.SetRow(scroll, 2);
         root.Children.Add(scroll);
         var buttons = Ui.Bar(back, null, Ui.Row(8, skip, next, start));

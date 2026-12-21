@@ -30,6 +30,11 @@ public sealed partial class VoiceInputWindow : Window
     TextBlock? live;
     Border? levelFill;
     (int X, int Y, int W, int H) placed;
+    // §12：聽的時候外框的光、出錯提示的輕搖（搖的是整個視窗：視窗貼著膠囊，只搖裡面會被切掉）
+    readonly CapsuleBeam beam;
+    readonly DispatcherTimer shakeTimer = new();
+    readonly System.Diagnostics.Stopwatch shakeClock = new();
+    DictationService.Notice? shaken;
 
     const double LevelWidth = 44, MaxTextChars = 30;
 
@@ -41,7 +46,9 @@ public sealed partial class VoiceInputWindow : Window
         hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         canvas.Children.Add(card);
         Content = Ui.InterfaceLanguage(canvas);
-        card.SizeChanged += (_, _) => Ui.Guard(Place);
+        beam = new CapsuleBeam(card);
+        card.SizeChanged += (_, _) => Ui.Guard(() => { beam.Resize(); Place(); });
+        shakeTimer.Tick += (_, _) => Ui.Guard(ShakeStep);
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.SetBorderAndTitleBar(false, false);
@@ -53,7 +60,7 @@ public sealed partial class VoiceInputWindow : Window
         AppWindow.IsShownInSwitchers = false;
         timer.Tick += (_, _) => Ui.Guard(Update);
         dictation.Changed += () => host.Post(Update);
-        Closed += (_, _) => timer.Stop();
+        Closed += (_, _) => { timer.Stop(); shakeTimer.Stop(); beam.Stop(); };
     }
 
     // MARK: 顏色（§12，SuikouPalette）
@@ -81,6 +88,8 @@ public sealed partial class VoiceInputWindow : Window
         if (!show)
         {
             timer.Stop();
+            StopShake();
+            beam.Stop();
             if (AppWindow.IsVisible) AppWindow.Hide();
             shownKey = null;
             return;
@@ -95,6 +104,10 @@ public sealed partial class VoiceInputWindow : Window
             shownKey = key;
             Render(phase, notice);
         }
+        if (phase == DictationService.Phase.Listening) beam.Start(Accent.Color);
+        else beam.Stop();
+        if (phase == DictationService.Phase.Idle && notice!.Problem) ShakeOnce(notice);
+        else StopShake();
         if (phase == DictationService.Phase.Listening)
         {
             if (!timer.IsEnabled) timer.Start();
@@ -110,6 +123,42 @@ public sealed partial class VoiceInputWindow : Window
         }
         else Place();
     }
+
+    /// <summary>同一個提示只搖一次：等提示框站穩（0.4 秒）再搖</summary>
+    void ShakeOnce(DictationService.Notice notice)
+    {
+        if (ReferenceEquals(notice, shaken)) return;
+        StopShake();
+        shaken = notice;
+        if (!SuikouMotion.Enabled) return;
+        shakeTimer.Interval = MotionCurves.ShakeDelay;
+        shakeTimer.Start();
+    }
+
+    void ShakeStep()
+    {
+        if (!shakeClock.IsRunning)
+        {
+            shakeClock.Restart();
+            shakeTimer.Interval = TimeSpan.FromMilliseconds(12);
+            return;
+        }
+        var seconds = shakeClock.Elapsed.TotalSeconds;
+        if (seconds >= MotionCurves.ShakeSeconds) { StopShake(); return; }
+        AppWindow.Move(new Windows.Graphics.PointInt32(placed.X + (int)Math.Round(MotionCurves.Shake(seconds) * WindowPlacement.Scale(this)), placed.Y));
+    }
+
+    void StopShake()
+    {
+        shakeTimer.Stop();
+        if (!shakeClock.IsRunning) return;
+        shakeClock.Reset();
+        AppWindow.Move(new Windows.Graphics.PointInt32(placed.X, placed.Y));   // 回到原位
+    }
+
+    /// <summary>有沒有東西正在動（DEBUG 的 dictatestate 讀；閒著應該都是 false）</summary>
+    public bool Moving => beam.Running || shakeTimer.IsEnabled || timer.IsEnabled;
+    public bool BeamRunning => beam.Running;
 
     /// <summary>最多約 30 字，前面省略</summary>
     static string Tail(string text)

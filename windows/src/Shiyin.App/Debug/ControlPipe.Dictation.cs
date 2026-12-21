@@ -29,7 +29,7 @@ public static partial class ControlPipe
     }
 
     /// <summary>
-    /// snapxaml main|settings|island|history[-end] &lt;輸出.png&gt;：視窗的內容自己畫成圖（RenderTargetBitmap，標題列不在裡面）。
+    /// snapxaml main|settings|island|history|onboarding|voice[-end] &lt;輸出.png&gt;：視窗的內容自己畫成圖（RenderTargetBitmap，標題列不在裡面）。
     /// 遠端桌面斷線時 PrintWindow 截到的內容是一片白，這個還畫得出來（隨口外觀的截圖驗收，docs/dictation.md §12）
     /// </summary>
     static JsonNode SnapXaml(string which, string path)
@@ -41,6 +41,7 @@ public static partial class ControlPipe
         Microsoft.UI.Xaml.Window? window = which switch
         {
             "main" => app.Main, "settings" => app.Settings, "island" => app.Island,
+            "onboarding" => app.OnboardingWindow, "voice" => DictationHost.Current?.Window,
             "history" => DictationHost.Current?.HistoryWindow,   // 語音輸入紀錄（先 dictatehistory open）
             _ => null,
         };
@@ -114,8 +115,11 @@ public static partial class ControlPipe
                     case "cancel": service.Cancel(); return Ok;
                     case "down": service.KeyDown(); return Ok;
                     case "up": service.KeyUp(); return Ok;
+                    case "motion": SuikouMotion.Force = true; return Ok;
+                    // 看提示框：一般提示不搖、出錯的提示輕搖（§12）
+                    case "notice" or "problem": service.Show(args.Length > 2 ? args[2] : "沒聽到聲音", problem: args[1] == "problem"); return Ok;
                 }
-                return new JsonObject { ["error"] = "dictate start|stop|cancel|down|up" };
+                return new JsonObject { ["error"] = "dictate start|stop|cancel|down|up|motion|notice|problem" };
             case "dictatefile" when args.Length > 1:
             {
                 var path = args[1];
@@ -272,6 +276,7 @@ public static partial class ControlPipe
             ["window"] = new JsonObject
             {
                 ["visible"] = dictation.Window.Showing, ["shown"] = dictation.Window.Shown,
+                ["beam"] = dictation.Window.BeamRunning, ["moving"] = dictation.Window.Moving,
                 ["frame"] = new JsonArray(dictation.Window.Frame.X, dictation.Window.Frame.Y, dictation.Window.Frame.W, dictation.Window.Frame.H),
             },
         };

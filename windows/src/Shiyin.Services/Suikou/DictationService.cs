@@ -48,8 +48,8 @@ public sealed partial class DictationService : IDisposable
 
     public enum NoticeAction { None, OpenMicrophoneSettings }
 
-    /// <summary>提示框上的一句話，1.5 秒後消失</summary>
-    public sealed record Notice(string Text, NoticeAction Action, DateTime Until);
+    /// <summary>提示框上的一句話，1.5 秒後消失。Problem：出錯的提示，提示框會輕搖一下（§12）</summary>
+    public sealed record Notice(string Text, NoticeAction Action, DateTime Until, bool Problem = false);
 
     readonly AppSettings settings;
     readonly ModelStore models;
@@ -411,8 +411,8 @@ public sealed partial class DictationService : IDisposable
             {
                 Log.Error($"dictation capture failed: {e.GetType().Name}");
                 Abandon(s);
-                if (e is CaptureException { AccessDenied: true }) Show(L.T("拾音沒有麥克風權限"), NoticeAction.OpenMicrophoneSettings);
-                else Show(e.Message);
+                if (e is CaptureException { AccessDenied: true }) Show(L.T("拾音沒有麥克風權限"), NoticeAction.OpenMicrophoneSettings, problem: true);
+                else Show(e.Message, problem: true);
                 s.Done?.TrySetResult(new Result("", 0, "capture"));
             }
         });
@@ -561,7 +561,7 @@ public sealed partial class DictationService : IDisposable
                 + (taiwan is null ? "" : $", taiwan {taiwanMs:0} ms"));
             if (!heard || text.Length == 0)
             {
-                Show(L.T("沒聽到聲音"));
+                Show(L.T("沒聽到聲音"), problem: true);
                 result = new Result("", s.Ended.Elapsed.TotalSeconds) { System = original, Taiwan = taiwan is null ? null : taiwanText };
                 return;
             }
@@ -600,9 +600,9 @@ public sealed partial class DictationService : IDisposable
             {
                 var pasted = await output.Paste(text);
                 if (pasted != DictationOutputResult.Pasted) Show(L.T("已複製，按 Ctrl+V 貼上"));
-                else if (polishFailed) Show(L.T("潤飾失敗，已輸入原文"));
+                else if (polishFailed) Show(L.T("潤飾失敗，已輸入原文"), problem: true);
             }
-            else if (polishFailed) Show(L.T("潤飾失敗，已輸入原文"));
+            else if (polishFailed) Show(L.T("潤飾失敗，已輸入原文"), problem: true);
             result = new Result(text, s.Ended.Elapsed.TotalSeconds, null, polished, polishFailed)
             {
                 Recognized = recognized, Fixed = fixedText, FinalSeconds = finalSeconds, Whole = whole, WholeSeconds = wholeSeconds,
@@ -641,7 +641,7 @@ public sealed partial class DictationService : IDisposable
         var json = await Generate("edit", system, prompt, EditTimeout);
         if ((json is null ? null : DictationPrompt.ReadEdit(json, selection, instruction)) is not { } edited)
         {
-            Show(L.T("改寫失敗，原文沒動"));
+            Show(L.T("改寫失敗，原文沒動"), problem: true);
             return new Result("", s.Ended.Elapsed.TotalSeconds, null, false, true) { Edited = true };
         }
         LastResult = edited;
@@ -735,9 +735,9 @@ public sealed partial class DictationService : IDisposable
 
     // MARK: 提示
 
-    public void Show(string text, NoticeAction action = NoticeAction.None)
+    public void Show(string text, NoticeAction action = NoticeAction.None, bool problem = false)
     {
-        var shown = new Notice(text, action, DateTime.UtcNow + TimeSpan.FromSeconds(action == NoticeAction.None ? 1.5 : 5));
+        var shown = new Notice(text, action, DateTime.UtcNow + TimeSpan.FromSeconds(action == NoticeAction.None ? 1.5 : 5), problem);
         lock (gate)
         {
             notice = shown;

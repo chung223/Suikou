@@ -206,9 +206,17 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
   - 2026-12-20 已做（Mac）：視窗底色（`suikouPaper`，掛在每個視窗共用的 `dockIconWindow`）、工具列底色（`suikouToolbarPaper`）、主視窗與設定的側欄 `#ECE7DF`／深色 `#25292D`（`suikouSidebar`）、設定頁內容（`suikouFormPaper`）。錄音中的紅點、停止鈕、清單的「錄音中」用 `Color.recordingDot`（陶土紅）；**失敗、錯誤訊息照舊系統紅**，才分得出「在錄」和「壞了」。拾音原版（`Brand.isSuikou` 為 false）全部照舊。
   - 2026-12-20 已做（Windows）：同一組顏色放在 `SuikouPalette.cs`，上游的檔案只改「選哪個顏色」那一行。視窗底色（`Ui.WindowBackground`）、標題列同底色（`WindowPlacement.FollowTheme`，系統的白條、深灰條換掉）、主視窗與設定的側欄（`Ui.SidebarBackground`）、設定右邊的內容區（NavigationView 的內容層）、主色青瓷綠換陶土（`Ui.Celadon`、WinUI 的強調色七階，名字不改）。錄音中的紅點、清單與側欄的「錄音中」、「停止並轉錄」按鈕、錄音島的紅點與停止鈕用陶土紅（`Ui.Recording`），失敗、錯誤、刪除照舊 `Ui.Danger`。對比主題（高對比）時照舊用系統色。2026-12-22 從截圖量過：「停止並轉錄」淺色白字 4.5、深色黑字 6.5，說明小字 6.2／9.0，錯誤紅字 5.3，都在 4.5 以上。
 - **圖示**：新做，用 MiniMax 生候選給使用者挑，不手畫。
+  - Windows（2026-12-22）：同一張圖（`Resources/Suikou/IconSource`）用 `scripts/suikou/make-windows-icon.py` 做成 `Assets/Suikou/Suikou.ico`、`.png`；工作列、系統匣、視窗、安裝程式都用這個。麥克風暫停時的系統匣圖示 `MicPaused.ico` 用 `scripts/windows/make-mic-paused-icon.py --suikou` 做。圖檔在專案檔裡換掉，程式不用改。
+- **標題字體（Windows）**：同 Mac，標題用粉圓（jf open huninn 2.1，`SuikouFonts.cs`）；粉圓只有一種粗細，不加粗。內文照系統字體。
 - **動畫**：慢、橫向、細緻；音量條是橫向細條；只在聽的時候動，閒著完全不動（省電優先於滑順）。
    - 2026-12-20 已做（Mac）：從 SwiftUI-Motion-Library（MIT）挑四個「有事件才動一次」的效果，抄進 `Sources/Shiyin/Vendor/SwiftUIMotion/Motion.swift`（改了哪裡檔頭有寫）。第一次打開的三張卡片：依序浮上來（StaggeredAppear）、滑鼠移上去輕輕浮起（HoverLift，調成不傾斜、陰影淡）、按下縮一點（Pressable）。小膠囊：出錯的提示（沒麥克風權限、麥克風打不開、沒聽到聲音、潤飾失敗）出現 0.4 秒後左右輕搖一下（Shake，幅度 6 點），一般提示不搖；跟提示同一刻搖會被淡入吃掉，所以要等。背景類、粒子、著色器一律不用（會一直畫）。Windows 要做可照同樣四個時機。
-- **第一次打開**：先問「想拿隨口做什麼」：打字（語音輸入）／開會（會議紀錄）／兩個都要，只開對應功能，之後設定裡隨時能改。
+   - 2026-12-22 已做（Windows，`SuikouMotion.cs`、`VoiceInputWindow.cs`）：時機與數字同 Mac。跟 Mac 不同的地方：
+     - 卡片浮上來、滑過、按下用緩出，不用彈簧（不會衝過頭再彈回）；陰影用系統的。滑過時外框另外淡淡變陶土色，關掉動畫時也看得出滑到哪一張。
+     - 輕搖是移動整個小視窗：Windows 的提示框視窗貼著膠囊，只搖裡面會被切掉。
+     - 聽的時候那圈光只描外框、沒有往內的光暈；聽完馬上拿掉，不淡出。
+     - Windows「協助工具 → 視覺效果 → 動畫效果」關掉時（用遠端桌面連進來時，系統也會回報關著）：不移動、不搖、不繞光，卡片只淡入。對比主題不畫光、卡片照系統按鈕。
+     - 驗收：`shiyinctl dictatestate` 的 `window.beam`、`window.moving`，不在聽、沒有提示時都要是 false；`shiyinctl dictate notice|problem <字>` 看搖不搖。測試版自己有一個 10 毫秒的量測計時器（DebugMetrics），閒著也會用掉約 5% 的一顆核心，正式版沒有。
+- **第一次打開**：先問「想拿隨口做什麼」：打字（語音輸入）／開會（會議紀錄）／兩個都要，只開對應功能，之後設定裡隨時能改。Windows 2026-12-22 補上（`SuikouPurposePage.cs`，接在引導最前面），已經看過引導的人不會再跳出來。
 - **選單列（Windows 系統匣）選單**：上半「語音輸入」（狀態、快捷鍵提示、複製上一次語音輸入），下半「會議」（開始錄音、最近的會議）。
 - **說話的小膠囊**：§7，重新設計成符合上面配色與動畫。
 - 截圖驗收：每個改過的畫面都要淺色、深色、英文介面各一張。
