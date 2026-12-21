@@ -5,6 +5,7 @@ import AppKit
 /// - dictate start|stop|cancel|down|up：等於按下、放開（或點一下）快捷鍵；start/stop 是點一下開始、再按一下結束
 /// - dictatefile <wav> <輸出.json> [--paste] [speed=<倍速>]：音檔當麥克風跑完整流程；預設不貼，把結果寫進輸出
 /// - dictatestate <輸出.json>：目前狀態
+/// - dictatekeys on|off：on 時單獨的右 ⌥、右 ⌘ 只記下 down／up／chord（看 dictatestate 的 keyEvents），不開麥克風
 /// - dictateterms <詞,詞,…>|off：驗證用的詞彙表，加在使用者的詞彙表後面（不寫進資料庫）
 /// - dictatellm <記錄.json> <回覆>|off：假 AI（潤飾、改寫都用它）：把送出去的提示詞寫進記錄，回固定的字
 /// - dictatemodel <模型資料夾>|system|off：驗證用，台灣版辨識改用這個資料夾（system＝強制系統辨識；off＝照設定）
@@ -87,9 +88,11 @@ enum DictationDebug {
         case "dictateterms":
             guard args.count > 1 else { return }
             DictationPolisher.debugTerms = args[1] == "off" ? [] : args[1].split(separator: ",").map(String.init)
+        case "dictatekeys":
+            DictationHotKey.shared.debugEvents = args.count > 1 && args[1] == "on" ? [] : nil
         case "dictatestate":
             guard args.count > 1 else { return }
-            write(controller.debugState, to: args[1])
+            write(controller.debugState.merging(["keyEvents": DictationHotKey.shared.debugEvents ?? []]) { a, _ in a }, to: args[1])
         default:
             break
         }

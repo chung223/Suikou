@@ -18,6 +18,10 @@ struct DictationSettingsView: View {
     @State private var monitor: Any?
     @State private var trusted = TextInserter.isTrusted
     @State private var hotKeyFailed = false
+    /// 錄快捷鍵時正按著的修飾鍵（按鈕上即時顯示「⌃⌥…」）
+    @State private var held = HeldModifiers()
+    /// 錄快捷鍵時按的鍵不能用：說明為什麼（原本默默忽略，看起來像沒反應）
+    @State private var recordHint: String?
     private let trustTimer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
     private var shortcut: DictationShortcut? { storedHotKey.isEmpty ? nil : DictationShortcut(stored: storedHotKey) ?? .default }
@@ -41,7 +45,7 @@ struct DictationSettingsView: View {
             Section {
                 LabeledContent(MeetingLanguage.ui(zh: "快捷鍵", en: "Shortcut")) {
                     HStack(spacing: 8) {
-                        Button(recording ? MeetingLanguage.ui(zh: "請按下新的快捷鍵…", en: "Press the new shortcut…")
+                        Button(recording ? (held.now.isEmpty ? MeetingLanguage.ui(zh: "請按下新的快捷鍵…", en: "Press the new shortcut…") : held.now + "…")
                                          : (shortcut?.display ?? MeetingLanguage.ui(zh: "未設定", en: "Not set"))) {
                             recording ? stopRecording() : startRecording()
                         }
@@ -60,6 +64,17 @@ struct DictationSettingsView: View {
                 Text(MeetingLanguage.ui(zh: "按住說話、放開結束；點一下則持續聽，再按一下結束。聽的時候按 Esc 取消。",
                                         en: "Hold to talk and release to finish. Tap once to keep listening, and tap again to finish. Press Esc to cancel."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if recording {
+                    Text(recordHint ?? MeetingLanguage.ui(zh: "只按右邊的 ⌥ 或 ⌘，或按住 ⌃、⌥、⌘ 再加一個鍵，例如 ⌥D。按 Esc 取消。",
+                                                          en: "Press the right ⌥ or ⌘ alone, or hold ⌃, ⌥ or ⌘ and press another key, for example ⌥D. Press Esc to cancel."))
+                        .font(.caption).foregroundStyle(recordHint == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(SuikouPalette.ember))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let solo = shortcut?.solo, !trusted, !recording {
+                    Text(MeetingLanguage.ui(zh: "只按 \(solo.display) 要先允許「輔助使用」才有作用，按這頁最下面的「允許」。",
+                                            en: "Using \(solo.display) alone needs Accessibility access. Click Allow at the bottom of this page."))
+                        .font(.caption).foregroundStyle(SuikouPalette.ember).fixedSize(horizontal: false, vertical: true)
+                }
                 if hotKeyFailed {
                     Text(MeetingLanguage.ui(zh: "這組快捷鍵沒辦法註冊，可能已經被其他 App 使用，換一組試試。",
                                             en: "This shortcut couldn't be registered. Another app may be using it; try a different one."))
@@ -127,15 +142,27 @@ struct DictationSettingsView: View {
             .disabled(!enabled)
 
             Section {
-                Toggle(isOn: Binding(get: { polish && polishReason == nil }, set: { polish = $0 })) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(MeetingLanguage.ui(zh: "AI 潤飾", en: "AI polish"))
-                        Text(polishReason ?? MeetingLanguage.ui(zh: "刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。",
-                                                                 en: "Removes filler words, adds punctuation and fixes names using your glossary. Uses the AI service set under Summarizer; types the original if it takes over 6 seconds."))
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if let polishReason {
+                    // 不能用時不放灰掉的開關（點了沒反應，看不出要去哪裡設定），改成按鈕帶過去
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(MeetingLanguage.ui(zh: "AI 潤飾", en: "AI polish"))
+                            Text(polishReason)
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Button(MeetingLanguage.ui(zh: "設定整理工具", en: "Set Up Summarizer")) { openWindow.settings(.provider) }
+                    }
+                } else {
+                    Toggle(isOn: $polish) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(MeetingLanguage.ui(zh: "AI 潤飾", en: "AI polish"))
+                            Text(MeetingLanguage.ui(zh: "刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。",
+                                                    en: "Removes filler words, adds punctuation and fixes names using your glossary. Uses the AI service set under Summarizer; types the original if it takes over 6 seconds."))
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
-                .disabled(polishReason != nil)
                 Toggle(isOn: Binding(get: { voiceEdit && editReason == nil }, set: { voiceEdit = $0 })) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(MeetingLanguage.ui(zh: "選一段字，用說的改", en: "Edit selected text by voice"))
@@ -148,7 +175,8 @@ struct DictationSettingsView: View {
                 Toggle(isOn: Binding(get: { appTone && polishReason == nil }, set: { appTone = $0 })) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(MeetingLanguage.ui(zh: "看 App 調整語氣", en: "Match the tone to the app"))
-                        Text(MeetingLanguage.ui(zh: "潤飾時，在 LINE、Slack 這類聊天 App 保持口語，在郵件寫得正式，在文件用書面語，在終端機和寫程式的 App 保留原樣。",
+                        Text(polishReason != nil ? MeetingLanguage.ui(zh: "要先能用上面的「AI 潤飾」。", en: "Needs AI polish above.")
+                             : MeetingLanguage.ui(zh: "潤飾時，在 LINE、Slack 這類聊天 App 保持口語，在郵件寫得正式，在文件用書面語，在終端機和寫程式的 App 保留原樣。",
                                                 en: "When polishing, keeps chat apps like LINE and Slack casual, makes email formal, uses written style in documents and leaves terminals and code editors as is."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
@@ -204,6 +232,8 @@ struct DictationSettingsView: View {
         .onReceive(trustTimer) { _ in trusted = TextInserter.isTrusted }
         .onAppear { refreshHotKeyStatus() }
         .onDisappear { stopRecording() }
+        // 錄到一半切去別的 App：要停下來，不然原本的快捷鍵一直是放掉的，按了沒反應
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stopRecording() }
     }
 
     /// 選模型的 zip 或資料夾
@@ -218,16 +248,33 @@ struct DictationSettingsView: View {
         taiwanModel.importModel(from: url)
     }
 
-    /// 錄新的快捷鍵：先放掉目前的（不然按下去會直接開始聽），按 Esc 取消
+    /// 錄新的快捷鍵：先放掉目前的（不然按下去會直接開始聽），按 Esc 取消。
+    /// 不能用的按法（單獨一個鍵、只按修飾鍵、被系統或別的 App 先收走）都要說明，不能沒反應
     private func startRecording() {
         recording = true
+        recordHint = nil
+        held = HeldModifiers()
         DictationHotKey.shared.register(nil)
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
+            if event.type == .flagsChanged {
+                switch held.change(to: DictationShortcut.heldLabel(event.modifierFlags), keyCode: UInt32(event.keyCode)) {
+                case .solo(let key):
+                    storedHotKey = DictationShortcut(solo: key).stored
+                    stopRecording()
+                case .unusable(let label): recordHint = DictationShortcut.modifierOnlyHint(label)
+                case nil: break
+                }
+                return event
+            }
             if event.keyCode == 53 {   // Esc
                 stopRecording()
                 return nil
             }
-            guard let shortcut = DictationShortcut.from(event) else { return nil }
+            held.key()
+            guard let shortcut = DictationShortcut.from(event) else {
+                recordHint = DictationShortcut.needsModifierHint(event)
+                return nil
+            }
             storedHotKey = shortcut.stored
             stopRecording()
             return nil
@@ -239,13 +286,17 @@ struct DictationSettingsView: View {
         monitor = nil
         guard recording else { return }
         recording = false
+        recordHint = nil
+        held = HeldModifiers()
         DictationController.shared.applySettings()
         refreshHotKeyStatus()
     }
 
     private func refreshHotKeyStatus() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            hotKeyFailed = DictationSettings.enabled && DictationSettings.shortcut != nil && !DictationHotKey.shared.isRegistered
+            // 單獨的修飾鍵沒登記到只會是缺輔助使用權限，另外說明
+            hotKeyFailed = DictationSettings.enabled && DictationSettings.shortcut != nil && DictationSettings.shortcut?.solo == nil
+                && !DictationHotKey.shared.isRegistered
         }
     }
 }

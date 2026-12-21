@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// 語音輸入的快捷鍵（docs/dictation.md §2）：修飾鍵＋一個鍵，存成「鍵碼:修飾鍵:顯示的鍵名」
+/// 語音輸入的快捷鍵（docs/dictation.md §2）：修飾鍵＋一個鍵，或單獨的右 ⌥、右 ⌘，存成「鍵碼:修飾鍵:顯示的鍵名」
 struct DictationShortcut: Equatable {
     var keyCode: UInt32
     /// Carbon 的修飾鍵（cmdKey、optionKey、controlKey、shiftKey）
@@ -9,6 +9,11 @@ struct DictationShortcut: Equatable {
     var keyLabel: String
 
     static let `default` = DictationShortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), keyLabel: "Space")
+
+    init(solo: SoloModifier) { self.init(keyCode: solo.rawValue, modifiers: 0, keyLabel: solo == .rightOption ? "⌥" : "⌘") }
+
+    /// 單獨一顆修飾鍵（右 ⌥、右 ⌘）；一般的組合是 nil
+    var solo: SoloModifier? { modifiers == 0 ? SoloModifier(rawValue: keyCode) : nil }
 
     var stored: String { "\(keyCode):\(modifiers):\(keyLabel)" }
 
@@ -24,8 +29,9 @@ struct DictationShortcut: Equatable {
         self.init(keyCode: code, modifiers: mods, keyLabel: String(parts[2]))
     }
 
-    /// 「⌃⌥Space」
+    /// 「⌃⌥Space」「右 ⌥」
     var display: String {
+        if let solo { return solo.display }
         var text = ""
         if modifiers & UInt32(controlKey) != 0 { text += "⌃" }
         if modifiers & UInt32(optionKey) != 0 { text += "⌥" }
@@ -46,6 +52,30 @@ struct DictationShortcut: Equatable {
         return DictationShortcut(keyCode: UInt32(event.keyCode), modifiers: mods, keyLabel: label(for: event))
     }
 
+    /// 錄快捷鍵時正按著的修飾鍵：「⌃⌥」；fn 也算（按了要有反應，但不能當快捷鍵）
+    static func heldLabel(_ flags: NSEvent.ModifierFlags) -> String {
+        var text = ""
+        if flags.contains(.function) { text += "fn" }
+        if flags.contains(.control) { text += "⌃" }
+        if flags.contains(.option) { text += "⌥" }
+        if flags.contains(.shift) { text += "⇧" }
+        if flags.contains(.command) { text += "⌘" }
+        return text
+    }
+
+    /// 修飾鍵按了又放開、沒收到別的鍵：只按修飾鍵，或整組被系統、別的 App 先收走（這兩種在這裡分不出來）
+    static func modifierOnlyHint(_ held: String) -> String {
+        MeetingLanguage.ui(zh: "只收到 \(held)。單獨一顆只能用右邊的 ⌥ 或 ⌘，其他要按住再加一個鍵，例如 ⌥D。如果有按別的鍵，就是這組已經被系統或其他 App 用掉了，換一組試試。",
+                           en: "Only \(held) was received. On its own, only the right ⌥ or right ⌘ works; hold others and press another key, for example ⌥D. If you did press another key, macOS or another app already uses that shortcut, so try a different one.")
+    }
+
+    /// 單獨一個鍵（或只加 ⇧）
+    static func needsModifierHint(_ event: NSEvent) -> String {
+        let key = label(for: event)
+        return MeetingLanguage.ui(zh: "不能只用「\(key)」，要搭配 ⌃、⌥ 或 ⌘ 一起按，例如 ⌥D；或只按右邊的 ⌥、⌘。",
+                                  en: "\"\(key)\" can't be used on its own. Press it together with ⌃, ⌥ or ⌘, for example ⌥D, or use the right ⌥ or ⌘ alone.")
+    }
+
     private static func label(for event: NSEvent) -> String {
         switch Int(event.keyCode) {
         case kVK_Space: return "Space"
@@ -62,8 +92,41 @@ struct DictationShortcut: Equatable {
     }
 }
 
+/// 錄快捷鍵時追蹤修飾鍵：全部放開、中間沒收到別的鍵，就回傳這次按了什麼
+struct HeldModifiers: Equatable {
+    enum Released: Equatable {
+        /// 從頭到尾只按了右 ⌥ 或右 ⌘：可以當快捷鍵
+        case solo(SoloModifier)
+        /// 其他：按過最完整的那組（⌃⌥ 先後放開也是「⌃⌥」），不能用
+        case unusable(String)
+    }
+
+    private(set) var now = ""
+    private var most = ""
+    /// 這次按過的修飾鍵的鍵碼
+    private var keys: Set<UInt32> = []
+    private var gotKey = false
+
+    /// 收到別的鍵。按著修飾鍵時才算（放開時不用再提示）；單獨按的鍵跟下一次的修飾鍵無關
+    mutating func key() { gotKey = !now.isEmpty }
+
+    mutating func change(to label: String, keyCode: UInt32) -> Released? {
+        now = label
+        keys.insert(keyCode)
+        guard label.isEmpty else {
+            if label.count > most.count { most = label }
+            return nil
+        }
+        defer { most = ""; gotKey = false; keys = [] }
+        guard !most.isEmpty, !gotKey else { return nil }
+        if keys.count == 1, let solo = keys.first.flatMap(SoloModifier.init(rawValue:)), !most.contains("fn") { return .solo(solo) }
+        return .unusable(most)
+    }
+}
+
 /// 語音輸入的全域快捷鍵：按下、放開都要（按住說話），所以自己裝一個 Carbon 事件處理，簽名 'SUIK'，
-/// 跟拾音的 GlobalHotKey（'SHYI'）分開。聽的時候另外暫時註冊 Esc 取消。用 Carbon，不需要輔助使用權限。
+/// 跟拾音的 GlobalHotKey（'SHYI'）分開。聽的時候另外暫時註冊 Esc 取消。用 Carbon，不需要輔助使用權限；
+/// 單獨的右 ⌥、右 ⌘ Carbon 認不得，交給 ModifierKeyMonitor（要輔助使用權限）。
 @MainActor
 final class DictationHotKey {
     static let shared = DictationHotKey()
@@ -79,15 +142,38 @@ final class DictationHotKey {
     private(set) var current: DictationShortcut?
 
     private var mainRef: EventHotKeyRef?
+    private var modifierMonitor: ModifierKeyMonitor?
     private var escapeRef: EventHotKeyRef?
     private var handler: EventHandlerRef?
 
-    var isRegistered: Bool { mainRef != nil }
+    /// 單獨的修飾鍵還沒有輔助使用權限時是 false，允許後自動變 true
+    var isRegistered: Bool { mainRef != nil || modifierMonitor?.isActive == true }
+
+    #if DEBUG
+    /// 驗證用（dictatekeys 指令）：只記下收到的按下、放開，不開麥克風；nil 是照常
+    var debugEvents: [String]?
+    #endif
+
+    private func handleModifier(_ action: ModifierTrigger.Action) {
+        #if DEBUG
+        if debugEvents != nil { debugEvents?.append("\(action)"); return }
+        #endif
+        switch action {
+        case .down: onDown?()
+        case .up: onUp?()
+        case .chord: onEscape?()   // 其實是在按一般的組合鍵，或按了 Esc：什麼都不打
+        }
+    }
 
     func register(_ shortcut: DictationShortcut?) {
         unregisterMain()
         current = shortcut
         guard let shortcut else { status = noErr; return }
+        if let solo = shortcut.solo {
+            status = noErr
+            modifierMonitor = ModifierKeyMonitor(key: solo) { [weak self] in self?.handleModifier($0) }
+            return
+        }
         installHandler()
         var ref: EventHotKeyRef?
         status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, EventHotKeyID(signature: Self.signature, id: Self.mainID),
@@ -98,6 +184,8 @@ final class DictationHotKey {
     func unregisterMain() {
         if let mainRef { UnregisterEventHotKey(mainRef) }
         mainRef = nil
+        modifierMonitor?.stop()
+        modifierMonitor = nil
     }
 
     /// 聽的時候才佔用 Esc（不聽的時候 Esc 照常給其他 app）

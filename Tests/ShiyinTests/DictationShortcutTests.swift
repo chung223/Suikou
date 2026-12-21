@@ -1,0 +1,111 @@
+import AppKit
+import XCTest
+@testable import Shiyin
+
+/// 錄語音輸入快捷鍵（docs/dictation.md §2）：不能用的按法要有提示，不能沒反應
+final class DictationShortcutTests: XCTestCase {
+    private func key(_ code: UInt16, _ chars: String, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                         characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)!
+    }
+
+    func testNeedsModifier() {
+        XCTAssertNil(DictationShortcut.from(key(5, "g")))
+        XCTAssertNil(DictationShortcut.from(key(5, "G", .shift)))
+        XCTAssertEqual(DictationShortcut.from(key(2, "d", .option))?.display, "⌥D")
+        XCTAssertEqual(DictationShortcut.from(key(49, " ", [.control, .option]))?.display, "⌃⌥Space")
+        XCTAssertTrue(DictationShortcut.needsModifierHint(key(5, "g")).contains("G"))
+    }
+
+    func testSoloShortcut() {
+        let right = DictationShortcut(solo: .rightOption)
+        XCTAssertEqual(right.solo, .rightOption)
+        XCTAssertTrue(right.display.contains("⌥"))
+        XCTAssertEqual(DictationShortcut(stored: right.stored), right)
+        XCTAssertEqual(DictationShortcut(stored: DictationShortcut(solo: .rightCommand).stored)?.solo, .rightCommand)
+        XCTAssertNil(DictationShortcut.default.solo)
+        XCTAssertNil(DictationShortcut(keyCode: 2, modifiers: 0, keyLabel: "D").solo)
+    }
+
+    func testRecordingModifiers() {
+        var held = HeldModifiers()
+        // 右 ⌥、右 ⌘ 單獨可以；左 ⌥、fn 不行
+        XCTAssertNil(held.change(to: "⌥", keyCode: 61))
+        XCTAssertEqual(held.now, "⌥")
+        XCTAssertEqual(held.change(to: "", keyCode: 61), .solo(.rightOption))
+        XCTAssertNil(held.change(to: "⌘", keyCode: 54))
+        XCTAssertEqual(held.change(to: "", keyCode: 54), .solo(.rightCommand))
+        XCTAssertNil(held.change(to: "⌥", keyCode: 58))
+        XCTAssertEqual(held.change(to: "", keyCode: 58), .unusable("⌥"))
+        XCTAssertNil(held.change(to: "fn", keyCode: 63))
+        XCTAssertEqual(held.change(to: "", keyCode: 63), .unusable("fn"))
+        // 兩個先後按下、先後放開：回報整組；左右 ⌥ 一起按也不算單獨
+        XCTAssertNil(held.change(to: "⌃", keyCode: 59))
+        XCTAssertNil(held.change(to: "⌃⌥", keyCode: 61))
+        XCTAssertNil(held.change(to: "⌥", keyCode: 59))
+        XCTAssertEqual(held.change(to: "", keyCode: 61), .unusable("⌃⌥"))
+        // 中間收到別的鍵（⇧G）：已經提示過，放開時不蓋掉
+        XCTAssertNil(held.change(to: "⇧", keyCode: 56))
+        held.key()
+        XCTAssertNil(held.change(to: "", keyCode: 56))
+        // 先單獨按一個鍵，再只按修飾鍵：照樣要提示
+        held.key()
+        XCTAssertNil(held.change(to: "⌃", keyCode: 59))
+        XCTAssertEqual(held.change(to: "", keyCode: 59), .unusable("⌃"))
+    }
+
+    private let rightOption = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.option.rawValue | 0x40)
+    private let bothOptions = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.option.rawValue | 0x60)
+    private let leftOption = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.option.rawValue | 0x20)
+
+    func testTriggerHoldAndRelease() {
+        var t = ModifierTrigger(key: .rightOption)
+        XCTAssertEqual(t.flagsChanged(keyCode: 61, flags: rightOption, at: 0), .down)
+        XCTAssertNil(t.flagsChanged(keyCode: 61, flags: rightOption, at: 0.1))
+        // 說了 3 秒後不小心碰到別的鍵：不取消
+        XCTAssertNil(t.otherInput(at: 3))
+        XCTAssertEqual(t.flagsChanged(keyCode: 61, flags: [], at: 4), .up)
+        // 左邊那顆不算；Caps Lock 開著照樣可以用
+        XCTAssertNil(t.flagsChanged(keyCode: 58, flags: leftOption, at: 5))
+        XCTAssertNil(t.flagsChanged(keyCode: 58, flags: [], at: 6))
+        XCTAssertEqual(t.flagsChanged(keyCode: 61, flags: rightOption.union(.capsLock), at: 7), .down)
+        XCTAssertEqual(t.flagsChanged(keyCode: 61, flags: .capsLock, at: 8), .up)
+    }
+
+    func testTriggerIgnoresChords() {
+        var t = ModifierTrigger(key: .rightOption)
+        // 右 ⌥＋E：取消，放開時不再送
+        XCTAssertEqual(t.flagsChanged(keyCode: 61, flags: rightOption, at: 0), .down)
+        XCTAssertEqual(t.otherInput(at: 0.2), .chord)
+        XCTAssertNil(t.otherInput(at: 0.3))
+        XCTAssertNil(t.flagsChanged(keyCode: 61, flags: [], at: 0.4))
+        // 按著又加 ⌘、又加左 ⌥
+        XCTAssertEqual(t.flagsChanged(keyCode: 61, flags: rightOption, at: 1), .down)
+        XCTAssertEqual(t.flagsChanged(keyCode: 55, flags: rightOption.union(.command), at: 1.1), .chord)
+        XCTAssertNil(t.flagsChanged(keyCode: 61, flags: .command, at: 1.2))
+        XCTAssertEqual(t.flagsChanged(keyCode: 61, flags: rightOption, at: 2), .down)
+        XCTAssertEqual(t.flagsChanged(keyCode: 58, flags: bothOptions, at: 2.1), .chord)
+        XCTAssertNil(t.flagsChanged(keyCode: 61, flags: leftOption, at: 2.2))
+        // 先按著 ⌘ 再按右 ⌥：不開始
+        XCTAssertNil(t.flagsChanged(keyCode: 61, flags: rightOption.union(.command), at: 3))
+        XCTAssertNil(t.flagsChanged(keyCode: 61, flags: .command, at: 3.1))
+        // Esc 不限時間都取消
+        XCTAssertEqual(t.flagsChanged(keyCode: 61, flags: rightOption, at: 4), .down)
+        XCTAssertEqual(t.otherInput(isEscape: true, at: 9), .chord)
+        XCTAssertNil(t.flagsChanged(keyCode: 61, flags: [], at: 9.5))
+    }
+
+    /// 遠端桌面送來的事件可能不帶「哪一顆」的位元
+    func testTriggerWithoutDeviceBits() {
+        var t = ModifierTrigger(key: .rightCommand)
+        XCTAssertEqual(t.flagsChanged(keyCode: 54, flags: .command, at: 0), .down)
+        XCTAssertEqual(t.flagsChanged(keyCode: 54, flags: [], at: 1), .up)
+        XCTAssertNil(t.flagsChanged(keyCode: 55, flags: .command, at: 2))
+        XCTAssertNil(t.flagsChanged(keyCode: 55, flags: [], at: 3))
+    }
+
+    func testHeldLabel() {
+        XCTAssertEqual(DictationShortcut.heldLabel([.control, .option, .shift, .command]), "⌃⌥⇧⌘")
+        XCTAssertEqual(DictationShortcut.heldLabel(.capsLock), "")
+    }
+}
