@@ -3,7 +3,9 @@
 
 每個尺寸各自放大 8 倍畫再縮小，小尺寸的線條才不會糊。需要 Pillow：
     python3 scripts/windows/make-mic-paused-icon.py
+加 --suikou 做隨口的（陶土色，Assets/Suikou/MicPaused.ico）
 """
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -13,6 +15,9 @@ WHITE = (255, 255, 255, 255)
 SIZES = [16, 20, 24, 32, 40, 48, 64, 256]
 INSET = 0.08
 OUT = Path(__file__).resolve().parents[2] / "windows/src/Shiyin.App/Assets/MicPaused.ico"
+if "--suikou" in sys.argv:
+    CELADON = (0x96, 0x5F, 0x49, 255)
+    OUT = OUT.parent / "Suikou" / OUT.name
 
 
 def draw(size: int) -> Image.Image:

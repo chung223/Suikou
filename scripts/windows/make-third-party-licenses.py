@@ -195,6 +195,17 @@ def main():
     if scowl.exists():
         groups.append(("SCOWL English word list (SCOWL license) http://wordlist.aspell.net/, used by Suikou voice input",
                        [("SCOWL: LICENSE-SCOWL.txt", lambda: scowl.read_text(encoding="utf-8"))]))
+    # 隨口：標題字體（docs/dictation.md §12）
+    huninn = ROOT / "Resources/Suikou/Fonts/jf-openhuninn-LICENSE.txt"
+    if huninn.exists():
+        groups.append(("jf open huninn 2.1 (SIL Open Font License 1.1) https://github.com/justfont/open-huninn-font, used by Suikou titles",
+                       [("jf open huninn: jf-openhuninn-LICENSE.txt", lambda: huninn.read_text(encoding="utf-8"))]))
+    # 隨口：動畫的做法與數值參考這兩個 Mac 套件（SuikouMotion.cs）
+    for name, url, path in (("SwiftUI-Motion-Library", "https://github.com/BigTsung/SwiftUI-Motion-Library", "SwiftUIMotion"),
+                            ("BorderBeam 1.0.0", "https://github.com/ismnoiet/border-beam-ios", "BorderBeam")):
+        license = ROOT / "Sources/Shiyin/Vendor" / path / "LICENSE.txt"
+        groups.append((f"{name} (MIT) {url}, adapted for Suikou animations",
+                       [(f"{name}: LICENSE.txt", lambda license=license: license.read_text(encoding="utf-8"))]))
 
     unknown = sorted(i for i in used if i not in claimed and not NOT_SHIPPED.match(i))
     if unknown:

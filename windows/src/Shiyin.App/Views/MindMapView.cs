@@ -66,7 +66,7 @@ public static class MindMapView
         if (b.Level < 2)
         {
             text.FontFamily = b.Level == 0 ? Ui.TitleFont(language) : Ui.BodyFont(language);
-            text.FontWeight = FontWeights.Bold;
+            text.FontWeight = b.Level == 0 && Shiyin.Suikou.SuikouFonts.Title(language) is not null ? FontWeights.Normal : FontWeights.Bold;
         }
         for (var i = 0; i < b.Lines.Count; i++)
         {

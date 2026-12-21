@@ -46,7 +46,7 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 dotnet tool update -g vpk --version 1.2.161
 # 捷徑不給 Velopack 建：它只能用固定的名稱，app 的安裝 hook 依介面語言建「拾音」或「Shiyin」（Shortcuts.cs）
 vpk pack --packId $packId --packVersion $Version --packDir $publish --mainExe Shiyin.exe --packTitle $packTitle --packAuthors $packAuthors --shortcuts None `
-    --icon (Join-Path $root 'windows\src\Shiyin.App\Assets\Shiyin.ico') --channel "win-$Arch" --outputDir $Out
+    --icon (Join-Path $root 'windows\src\Shiyin.App\Assets\Suikou\Suikou.ico') --channel "win-$Arch" --outputDir $Out
 if ($LASTEXITCODE -ne 0) { throw 'vpk pack 失敗' }
 $setup = Get-ChildItem $Out -Filter '*-Setup.exe' | Select-Object -First 1
 Move-Item $setup.FullName (Join-Path $Out $setupName) -Force

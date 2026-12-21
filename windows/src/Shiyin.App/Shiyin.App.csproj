@@ -15,7 +15,8 @@
     <RootNamespace>Shiyin.App</RootNamespace>
     <AssemblyName>Shiyin</AssemblyName>
     <Version>6.3.1</Version>
-    <ApplicationIcon Condition="Exists('Assets/Shiyin.ico')">Assets/Shiyin.ico</ApplicationIcon>
+    <!-- 隨口的圖示（scripts/suikou/make-windows-icon.py）；上游的 Assets/Shiyin.ico 留著不用 -->
+    <ApplicationIcon>Assets/Suikou/Suikou.ico</ApplicationIcon>
     <!-- 支援高 DPI（PerMonitorV2）：沒有時縮放 125%、150% 的螢幕上整個視窗會糊（app.manifest） -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- 正式建置（Windows 上）自帶 Windows App SDK。在 Mac 上只做編譯檢查：mt.exe、MakePri.exe 是 Windows 的程式跑不了，
@@ -49,8 +50,13 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Windows 上 WinUI 的 SDK 會自動把 Assets 下的圖檔加成 Content，再寫一次會在產生 .pri 時重複（PRI277）：先拿掉再加 -->
-    <Content Remove="Assets\Shiyin.ico;Assets\Shiyin.png;Assets\MicPaused.ico" />
-    <Content Include="Assets\Shiyin.ico;Assets\Shiyin.png;Assets\MicPaused.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Remove="Assets\Shiyin.ico;Assets\Shiyin.png;Assets\MicPaused.ico;Assets\Suikou\**" />
+    <!-- 隨口：用自己的圖示，輸出的檔名照上游的，程式裡讀圖示的地方不用改 -->
+    <Content Include="Assets\Suikou\Suikou.ico" Link="Assets\Shiyin.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\Suikou\Suikou.png" Link="Assets\Shiyin.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\Suikou\MicPaused.ico" Link="Assets\MicPaused.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- 隨口：標題字體 jf open 粉圓（OFL，授權在 ThirdPartyLicenses.txt；SuikouFonts 讀它） -->
+    <Content Include="..\..\..\Resources\Suikou\Fonts\jf-openhuninn-2.1.ttf" Link="Assets\Suikou\jf-openhuninn-2.1.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- 第三方授權（R27 R13.1）：scripts/windows/make-third-party-licenses.py 產生，「關於拾音」讀它，安裝資料夾裡也有 -->
     <Content Include="ThirdPartyLicenses.txt" Link="Third-Party Licenses.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- 拾音自己的授權（AGPL-3.0，R13.4）：安裝資料夾裡附全文 -->

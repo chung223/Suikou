@@ -333,7 +333,7 @@ public static class Ui
     public static double C(double size) => Math.Round(size * ContentScale, 1);
 
     /// <summary>會議內容的標題字型：中文、英文新細明體，日文 Yu Mincho（design-windows §11.3；W2 截圖比較後定），語言檔的 fonts.titleWindows</summary>
-    public static FontFamily TitleFont(MeetingLanguage language) => new(language.Profile.Fonts.TitleWindows);
+    public static FontFamily TitleFont(MeetingLanguage language) => new(Shiyin.Suikou.SuikouFonts.Title(language) ?? language.Profile.Fonts.TitleWindows);
 
     /// <summary>內文的字型（語言檔 fonts.htmlWindows.body 去掉引號和 sans-serif）：要粗體又不能用明體時用（明體沒有粗體，系統加粗後會糊）</summary>
     public static FontFamily BodyFont(MeetingLanguage language) =>
@@ -392,6 +392,7 @@ public static class Ui
     {
         var t = Text(text, size, bold: true);
         t.FontFamily = TitleFont(language);
+        if (Shiyin.Suikou.SuikouFonts.Title(language) is not null) t.FontWeight = FontWeights.Normal;   // 粉圓只有一種粗細，系統硬加粗會糊
         t.Language = ContentLanguage(language);
         return t;
     }
