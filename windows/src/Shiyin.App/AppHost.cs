@@ -510,7 +510,9 @@ public sealed class AppHost
             throw new InvalidOperationException(L.T("快速辨識的模型還在下載"));
         }
         var files = ModelStore.FastRecognition.Files;
-        return new LiveTranscriber(new SenseVoiceModels(Models.PathOf(files[0]), Models.PathOf(files[1]), Models.PathOf(files[2])), language);
+        var live = new LiveTranscriber(new SenseVoiceModels(Models.PathOf(files[0]), Models.PathOf(files[1]), Models.PathOf(files[2])), language);
+        Shiyin.Suikou.DictationHost.Current?.Service.AttachLive(live, language);   // 隨口：一句定稿後換成台灣版模型的字
+        return live;
     }
 
     /// <summary>自動偵測語言（M§18.8）：模型還沒下載就這次不偵測、開始下載，下次錄音就能用</summary>

@@ -36,7 +36,7 @@ public interface IDictationContext
 /// AI 潤飾（6 秒內沒好就用原文）→ 貼到游標。不開會議、不存檔，只在記憶體留最後一次的結果。
 /// 狀態可以從任何執行緒讀；Changed 也可能從任何執行緒發出，介面要自己排回 UI 執行緒
 /// </summary>
-public sealed class DictationService : IDisposable
+public sealed partial class DictationService : IDisposable
 {
     public const string EnabledKey = "dictationEnabled", PolishKey = "dictationPolish";
     /// <summary>照詞彙表修專有名詞和英文詞、選一段字用說的改、看程式調語氣（§5，同 Mac，沒設過都是開）</summary>
@@ -267,7 +267,8 @@ public sealed class DictationService : IDisposable
     public bool TaiwanFailed { get { lock (gate) return taiwanKey is not null && taiwanRecognizer is null && !taiwanLoading; } }
 
     /// <summary>
-    /// 照設定載入或放掉台灣版（§4）：語音輸入開著、語言是中文、裝了也打開才載入，跟原版一樣一直留著（再多約 240 MB）。
+    /// 照設定載入或放掉台灣版（§4）：語音輸入開著、語言是中文、裝了也打開才載入，跟原版一樣一直留著（再多約 240 MB）；
+    /// 開會的即時逐字稿要用時也載入，錄完、語音輸入沒在用就放掉（DictationService.Live.cs）。
     /// 正在說話時不動，結束後再看一次；換了新版先載好新的才放掉舊的
     /// </summary>
     void RefreshTaiwan()
@@ -279,7 +280,7 @@ public sealed class DictationService : IDisposable
         lock (gate)
         {
             if (disposed || taiwanLoading || session is not null) return;
-            var active = Enabled && Language == MeetingLanguage.Zh ? Taiwan.Active : null;
+            var active = (Enabled && Language == MeetingLanguage.Zh ? Taiwan.Active : null) ?? (liveUsers > 0 ? Taiwan.ActiveWhen(true) : null);
             if (active?.Key == taiwanKey) return;
             if (active is null) (release, taiwanRecognizer, taiwanKey) = (taiwanRecognizer, null, null);
             else taiwanLoading = true;
@@ -381,7 +382,7 @@ public sealed class DictationService : IDisposable
             var source = file is null ? microphone(settings.InputDevice) : new FileSource(file, speed, decoder);
             s = new Session(recognizer, Files(), source)
             {
-                ByKey = byKey, TapMode = tap, Paste = paste, Done = done, Taiwan = Language == MeetingLanguage.Zh ? taiwanRecognizer : null,
+                ByKey = byKey, TapMode = tap, Paste = paste, Done = done, Taiwan = Language == MeetingLanguage.Zh && Taiwan?.Active is not null ? taiwanRecognizer : null,
             };
             session = s;
             notice = null;

@@ -55,8 +55,8 @@ public sealed partial class SettingsWindow
         var toggle = Ui.Toggle(MeetingLanguages.Ui("用台灣版辨識模型", "Use the Taiwan speech model"), taiwan.Enabled && installed is not null, on => S.Set(TaiwanAsrModel.EnabledKey, on));
         toggle.IsEnabled = installed is not null && service.Enabled;
         yield return toggle;
-        yield return Note(MeetingLanguages.Ui("台灣華語、中英夾雜比較準（例如 Slack、TestFlight 這類詞）。放開快捷鍵後才整段辨識，標點照原本的辨識放。只用在語音輸入，會議的逐字稿不變。",
-            "More accurate for Taiwanese Mandarin mixed with English. The whole clip is recognized after you release the shortcut, with punctuation taken from the original recognizer. Only used for voice input; meeting transcripts don't change."));
+        yield return Note(MeetingLanguages.Ui("台灣華語、中英夾雜比較準（例如 Slack、TestFlight 這類詞）。放開快捷鍵後才整段辨識，標點照原本的辨識放。開會的即時逐字稿也能用，開關在「轉錄」頁。",
+            "More accurate for Taiwanese Mandarin mixed with English. The whole clip is recognized after you release the shortcut, with punctuation taken from the original recognizer. Live meeting transcripts can use it too; the switch is on the Transcription page."));
 
         if (phase.IsBusy)
         {
@@ -98,6 +98,19 @@ public sealed partial class SettingsWindow
         if (phase.Message is { } message) yield return Ui.Text(message, 13, color: Ui.Danger);
         else if (service.TaiwanFailed) yield return Ui.Text(MeetingLanguages.Ui("台灣版模型載入失敗，先用原本的辨識。移除後再裝一次試試。",
             "The Taiwan model failed to load, so the original recognizer is used. Try removing it and installing it again."), 13, color: Ui.Danger);
+    }
+
+    /// <summary>「轉錄」頁「錄音中顯示即時逐字稿」下面（§4，同 Mac）：有裝模型才顯示，安裝在「語音輸入」頁</summary>
+    StackPanel TaiwanLiveSetting()
+    {
+        var column = Ui.Column(12);
+        if (DictationHost.Current?.Taiwan.Installed is null) return column;
+        column.Visibility = S.LiveTranscription ? Visibility.Visible : Visibility.Collapsed;
+        column.Children.Add(Ui.Toggle(MeetingLanguages.Ui("即時逐字稿用台灣版辨識模型", "Use the Taiwan speech model for live transcripts"),
+            S.Flag(TaiwanLive.Key, true), on => S.Set(TaiwanLive.Key, on)));
+        column.Children.Add(Note(MeetingLanguages.Ui("中文會議才用。一句講完後換上台灣版聽到的字，正在講的那句先顯示原本辨識的字。錄完的正式逐字稿照上面選的轉錄。",
+            "For Mandarin meetings. Each sentence is replaced with the Taiwan model's text once it's finished; the sentence being spoken still shows the original recognizer's. The final transcript uses the engine chosen above.")));
+        return column;
     }
 
     async Task PickTaiwanModel(TaiwanAsrModel taiwan)

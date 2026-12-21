@@ -12,7 +12,7 @@ namespace Shiyin.Suikou;
 /// 台灣版辨識模型從清單下載、自動更新（docs/dictation.md §4，同 Mac 的 Dictation/TaiwanASRUpdate.swift）。
 /// 清單是 tw-asr 發佈的電腦版（plist，格式跟手機版一樣）。清單網址**不寫在原始碼、紀錄檔、測試**（模型還不公開，隨口的原始碼與安裝檔都公開），
 /// 存在這台的設定 dictationTaiwanCatalog；沒設就只能匯入。每個檔放在清單旁邊的 blobs/&lt;sha256&gt;.bin，大檔切成幾塊（parts）。
-/// - 什麼時候檢查：語音輸入與「用台灣版辨識模型」都開著、已經裝了模型，開著時每 12 小時一次；設定頁「檢查更新」隨時。
+/// - 什麼時候檢查：語音輸入或開會的即時逐字稿有在用台灣版、已經裝了模型，開著時每 12 小時一次；設定頁「檢查更新」隨時。
 /// - 下載：跟目前這版 sha256 一樣的檔直接複製，其他的下載；每一塊、每個檔都核對大小與 sha256。
 ///   下載中斷，已核對好的檔留在 download-&lt;id&gt;，下次接著抓。
 /// - 換上：走跟匯入同一條（核對、看標記、試載入、成功才換掉舊的）。
@@ -46,7 +46,7 @@ public sealed partial class TaiwanAsrModel
     /// <summary>設了清單網址：設定頁顯示「下載」「檢查更新」，不顯示「匯入模型…」</summary>
     public bool HasCatalog => CatalogUrl is not null;
 
-    /// <summary>開著時每小時看一次要不要檢查；inUse：語音輸入有在用台灣版</summary>
+    /// <summary>開著時每小時看一次要不要檢查；inUse：語音輸入或開會的即時逐字稿有在用台灣版</summary>
     public void StartAutoUpdate(Func<bool> inUse) =>
         timer ??= new Timer(_ => CheckIfDue(inUse), null, TimeSpan.FromSeconds(30), TimeSpan.FromHours(1));
 

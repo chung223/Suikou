@@ -40,7 +40,7 @@ public sealed class DictationHost : IDisposable
         // 開始錄會議：聽到一半的語音輸入取消（麥克風、辨識器都給會議用，避免把開會內容打出去，§3）
         host.Recorder.Started += Service.Cancel;
         Service.Refresh();
-        Taiwan.StartAutoUpdate(() => Service.Enabled && Taiwan.Enabled);
+        Taiwan.StartAutoUpdate(() => Service.TaiwanInUse);
         Sync();
     }
 

@@ -101,7 +101,7 @@ public static partial class ControlPipe
                 return (JsonNode)new JsonObject { ["exe"] = app?.Exe, ["name"] = app?.Name, ["selection"] = probe.Selection() };
             }));
         }
-        if (args.FirstOrDefault() is not ("dictate" or "dictatefile" or "dictatestate" or "dictateset" or "dictateterms" or "dictatellm" or "dictatemodel")) return null;
+        if (args.FirstOrDefault() is not ("dictate" or "dictatefile" or "dictatestate" or "dictateset" or "dictateterms" or "dictatellm" or "dictatemodel" or "dictatelive")) return null;
         if (DictationHost.Current is not { } dictation) return new JsonObject { ["error"] = "dictation not started" };
         var service = dictation.Service;
         switch (args[0])
@@ -194,6 +194,20 @@ public static partial class ControlPipe
                     };
                 }
                 return Ok;
+            // dictatelive [輸出.json|clear]：開會即時逐字稿的每一句，原本的字、台灣版的字、有沒有採用、花多久（同 Mac；搭配 record-sim）
+            case "dictatelive":
+            {
+                var lines = new JsonArray();
+                foreach (var line in service.LiveLines)
+                    lines.Add(new JsonObject
+                    {
+                        ["system"] = line.Original, ["taiwan"] = line.Taiwan, ["used"] = line.Used,
+                        ["seconds"] = Math.Round(line.Seconds, 2), ["ms"] = Math.Round(line.Ms),
+                    });
+                if (args.Length > 1 && args[1] == "clear") service.ClearLiveLines();
+                else if (args.Length > 1) File.WriteAllText(args[1], lines.ToJsonString(Pretty));
+                return new JsonObject { ["lines"] = lines };
+            }
             case "dictatestate":
             {
                 var json = DictationState(dictation);

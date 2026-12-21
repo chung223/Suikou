@@ -1141,7 +1141,13 @@ public sealed partial class SettingsWindow : Window
         // 喇叭的回音（R123、M§97）
         transcription.Children.Add(Ui.Toggle(L.T("轉錄前消除喇叭的回音"), S.EchoCancellation, on => S.Set(AppSettings.EchoCancellationKey, on)));
         transcription.Children.Add(Note(L.T("錄「麥克風＋電腦聲音」時，用喇叭開會的話麥克風也會收到對方的聲音。轉錄前先拿電腦聲音把這些回音扣掉，對方說的話比較不會聽錯；戴耳機、沒有回音時不會改動。錄音檔保留原本的聲音。")));
-        transcription.Children.Add(Ui.Toggle(L.T("錄音中顯示即時逐字稿"), S.LiveTranscription, on => S.Set(AppSettings.LiveTranscriptionKey, on)));
+        var taiwanLive = TaiwanLiveSetting();   // 隨口：台灣版辨識模型（Suikou/SettingsWindow.Dictation.cs）
+        transcription.Children.Add(Ui.Toggle(L.T("錄音中顯示即時逐字稿"), S.LiveTranscription, on =>
+        {
+            S.Set(AppSettings.LiveTranscriptionKey, on);
+            taiwanLive.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        }));
+        if (taiwanLive.Children.Count > 0) transcription.Children.Add(taiwanLive);
         return transcription;
     }
 

@@ -256,6 +256,16 @@ public sealed class LiveTranscriber : ILiveTranscriber
 
     public TimeSpan VolatileInterval { get; init; } = TimeSpan.FromMilliseconds(400);
 
+    /// <summary>
+    /// 定稿的一句再辨識一次（隨口的台灣版模型，docs/dictation.md §4）：給那一段聲音和原本辨識的字，回傳要換上的字；null＝照原本的。
+    /// 在辨識的執行緒呼叫；開始送聲音之前設
+    /// </summary>
+    public Func<float[], string, string?>? Refine { get; set; }
+    /// <summary>釋放時通知一次（Refine 用的模型可以放掉了）</summary>
+    public event Action? Disposed;
+    readonly Suikou.LiveClips clips = new();
+    int disposed;
+
     public LiveTranscriber(SenseVoiceModels models, MeetingLanguage language, VadOptions? options = null)
         : this(new SenseVoiceRecognizer(models, language, 2), true, models, options) { }
 
@@ -292,6 +302,7 @@ public sealed class LiveTranscriber : ILiveTranscriber
         if (worker.IsAlive) Finish();
         if (ownsRecognizer) recognizer.Dispose();
         vad.Dispose();
+        if (Interlocked.Exchange(ref disposed, 1) == 0) Disposed?.Invoke();
     }
 
     void Loop()
@@ -312,6 +323,7 @@ public sealed class LiveTranscriber : ILiveTranscriber
                 gain.Apply(window);
                 vad.AcceptWaveform(window);
                 position += 512;
+                if (Refine is not null) clips.Append(window);
                 history.AddRange(window);
                 if (history.Count > 16000) history.RemoveRange(0, history.Count - 16000);
                 if (speechStart >= 0) current.AddRange(window);
@@ -350,6 +362,9 @@ public sealed class LiveTranscriber : ILiveTranscriber
             speechStart = -1;
             current.Clear();
             var text = recognizer.Recognize(s.Samples);
+            // 換好字才清掉暫定的字：這段時間畫面上還有字，不會閃一下空白
+            if (text.Length > 0 && Refine is { } refine)
+                text = refine(clips.Take(s.Start / WhisperRules.SampleRate, (s.Start + s.Samples.Length) / WhisperRules.SampleRate), text) ?? text;
             Volatile?.Invoke("");
             if (text.Length == 0) continue;
             var start = Offset + s.Start / WhisperRules.SampleRate;

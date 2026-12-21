@@ -91,14 +91,14 @@ public sealed partial class TaiwanAsrModel : IDisposable
     }
 
     /// <summary>語音輸入要用的模型資料夾，跟認得是不是同一份的代號；null＝照舊用原版辨識（沒裝、關掉）</summary>
-    public (string Directory, string Key)? Active
+    public (string Directory, string Key)? Active => ActiveWhen(Enabled);
+
+    /// <summary>開關打開、而且裝了模型才有（開會的即時逐字稿有自己的開關）</summary>
+    public (string Directory, string Key)? ActiveWhen(bool on)
     {
-        get
-        {
-            if (DebugForceOriginal) return null;
-            if (DebugDirectory is { } debug) return (debug, debug);
-            return Enabled && Installed is { } i ? (InstalledDirectory, $"{i.Manifest} {i.Imported:O}") : null;
-        }
+        if (DebugForceOriginal) return null;
+        if (DebugDirectory is { } debug) return (debug, debug);
+        return on && Installed is { } i ? (InstalledDirectory, $"{i.Manifest} {i.Imported:O}") : null;
     }
 
     // MARK: 載入
