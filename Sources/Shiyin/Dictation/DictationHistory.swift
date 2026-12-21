@@ -89,22 +89,30 @@ final class DictationHistory {
         return entries.count != before
     }
 
+    /// 編成 JSON 也在寫檔的佇列上做（最多 2000 筆，放在主執行緒會擋住貼上）；交出去的是這一刻的副本，順序照排隊
     private func save() {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(entries) else { return }
-        Self.write(data, to: file)
+        let snapshot = entries
+        let file = file
+        Self.writer.async {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            guard let data = try? encoder.encode(snapshot) else { return }
+            Self.writeNow(data, to: file)
+        }
     }
 
     /// 排隊寫：連續兩次語音輸入的存檔、清除不會互相蓋掉順序。不在主執行緒上的閉包，標 nonisolated
     nonisolated private static let writer = DispatchQueue(label: "suikou.dictation-history", qos: .utility)
 
     nonisolated private static func write(_ data: Data?, to file: URL) {
-        writer.async {
-            guard let data else { try? FileManager.default.removeItem(at: file); return }
-            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: file, options: .atomic)
-        }
+        writer.async { writeNow(data, to: file) }
+    }
+
+    /// 只在 writer 佇列上呼叫
+    nonisolated private static func writeNow(_ data: Data?, to file: URL) {
+        guard let data else { try? FileManager.default.removeItem(at: file); return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
     }
 
     /// 測試用：等排隊中的存檔寫完

@@ -72,7 +72,8 @@ struct HoverLiftModifier: ViewModifier {
             }
             .onContinuousHover(coordinateSpace: .local) { phase in
                 switch phase {
-                case let .active(point): location = point
+                // 隨口修改：不傾斜（tilt 0）時角度一直是 0，只記剛移進來的那一點（要知道滑鼠在上面），之後移動不更新，省掉每次移動重算
+                case let .active(point): if tilt != 0 || location == nil { location = point }
                 case .ended: location = nil
                 }
             }

@@ -20,6 +20,7 @@ final class RecordingIsland {
     let state = IslandState()
     private var panel: IslandPanel?
     private var timer: Timer?
+    private var installed = false
     private var observers: [NSObjectProtocol] = []
     private var contentSize = CGSize(width: 200, height: 32)
     /// 視窗現在該多大：平常等於 contentSize；收起的動畫還在跑時是新舊的聯集（每 0.5 秒的 update 也照這個放）
@@ -29,12 +30,13 @@ final class RecordingIsland {
     private weak var model: AppModel?
 
     func install(_ model: AppModel) {
-        guard timer == nil else { return }
+        guard !installed else { return }
+        installed = true
         self.model = model
-        // 錄音的狀態、提醒都在 Recorder 上，每 0.5 秒看一次要不要出現、展開（便宜：只比對幾個值）
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
-            MainActor.assumeIsolated { RecordingIsland.shared.update() }
-        }
+        // 錄音的狀態、提醒都在 Recorder 上，每 0.5 秒看一次要不要出現、展開（便宜：只比對幾個值）。
+        // 只在有事可做時才跑（needsTick）；閒著時停掉，開始錄音時由觀察叫回來，提醒、截圖走 update() 自己會排
+        observeRecording(model.recorder)
+        refreshTimer()
         // 換 app、換桌面、螢幕設定變了：重新放到目前在用的螢幕
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
@@ -45,6 +47,42 @@ final class RecordingIsland {
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { RecordingIsland.shared.place(animated: false) }
         })
+    }
+
+    /// 每 0.5 秒的 update 要不要跑：錄音中（提醒、展開 10 秒都只在錄音中）、有偵測會議或倒數的提醒（30 秒收起、倒數）、
+    /// 有截圖縮圖（1.5 秒收起）、上一輪留下的提醒狀態還沒清、島還看得到（要等下一輪收起來）。
+    /// 全都沒有時 update 什麼都不會改（設定「錄音島」開關也只在這些情況下才有差），不用跑
+    static func needsTick(recording: Bool, prompt: Bool, flash: Bool, hint: Bool, visible: Bool) -> Bool {
+        recording || prompt || flash || hint || visible
+    }
+
+    /// 照目前的狀態開或停 0.5 秒的 Timer（update 每次跑完、開始或停止錄音時呼叫）
+    private func refreshTimer() {
+        let needed = Self.needsTick(recording: model?.recorder.isRecording == true, prompt: state.prompt != nil,
+                                    flash: state.flash != nil, hint: state.hintKey != nil || state.hintExpanded,
+                                    visible: panel?.isVisible == true)
+        if needed, timer == nil {
+            let timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+                MainActor.assumeIsolated { RecordingIsland.shared.update() }
+            }
+            timer.tolerance = 0.05
+            self.timer = timer
+        } else if !needed, let timer {
+            timer.invalidate()
+            self.timer = nil
+        }
+    }
+
+    /// 開始、停止錄音時重新判斷要不要跑 Timer。onChange 在值改之前呼叫，所以排到下一輪主執行緒再看
+    private func observeRecording(_ recorder: Recorder) {
+        withObservationTracking {
+            _ = recorder.isRecording
+        } onChange: {
+            Task { @MainActor in
+                RecordingIsland.shared.refreshTimer()
+                RecordingIsland.shared.observeRecording(recorder)
+            }
+        }
     }
 
     // MARK: 偵測會議的提醒（R81.3）
@@ -132,6 +170,7 @@ final class RecordingIsland {
             panel.orderOut(nil)
             state.hover = false
         }
+        refreshTimer()
     }
 
     /// SwiftUI 的內容量好大小時呼叫：視窗跟著內容（收起時只有一小塊，不擋下面的視窗，R81.6）

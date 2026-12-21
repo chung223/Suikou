@@ -37,6 +37,18 @@ extension MenuBarLabel {
     }
 }
 
+/// 選單裡最新一句即時逐字稿：自己讀 volatileText，暫定的字一變只重算這一行，不是整個選單（design §25）
+struct LiveLatestLine: View {
+    let recorder: Recorder
+
+    var body: some View {
+        if !recorder.volatileText.isEmpty || !recorder.liveLines.isEmpty {
+            Text(recorder.volatileText.isEmpty ? recorder.liveLines.last?.text ?? "" : recorder.volatileText)
+                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        }
+    }
+}
+
 /// 選單內容（R13.2）
 struct MenuBarContent: View {
     @Environment(AppModel.self) private var model
@@ -177,10 +189,7 @@ struct MenuBarContent: View {
                         .font(.caption)
                     }
                 }
-                if !recorder.volatileText.isEmpty || !recorder.liveLines.isEmpty {
-                    Text(recorder.volatileText.isEmpty ? recorder.liveLines.last?.text ?? "" : recorder.volatileText)
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                }
+                LiveLatestLine(recorder: recorder)
             }
         } else {
             Button { model.startRecording() } label: {

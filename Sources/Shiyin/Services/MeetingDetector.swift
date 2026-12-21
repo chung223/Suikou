@@ -17,13 +17,13 @@ final class MeetingDetector {
     }
 
     /// 已知的會議 app
-    static let meetingApps: [String: String] = [
+    nonisolated static let meetingApps: [String: String] = [
         "us.zoom.xos": "Zoom", "com.microsoft.teams2": "Microsoft Teams", "com.microsoft.teams": "Microsoft Teams",
         "Cisco-Systems.Spark": "Webex", "com.cisco.webexmeetingsapp": "Webex", "com.apple.FaceTime": "FaceTime",
         "com.tinyspeck.slackmacgap": "Slack", "jp.naver.line.mac": "LINE", "com.hnc.Discord": "Discord",
     ]
     /// 瀏覽器：可能在開 Google Meet
-    static let browsers: [String: String] = [
+    nonisolated static let browsers: [String: String] = [
         "com.google.Chrome": "Chrome", "com.apple.Safari": "Safari", "com.microsoft.edgemac": "Edge",
         "company.thebrowser.Browser": "Arc", "org.mozilla.firefox": "Firefox", "com.brave.Browser": "Brave",
     ]
@@ -36,11 +36,17 @@ final class MeetingDetector {
     var isRecording: () -> Bool = { false }
 
     private var timer: Timer?
+    private var started = false
+    private var defaultsObserver: NSObjectProtocol?
     private var activeSince: [String: Date] = [:]
     private var inactiveSince: [String: Date] = [:]
     private var promptedThisCall: Set<String> = []
     private var usedDuringRecording: Set<String> = []
     private var stopPrompted = false
+    /// 背景正在查哪些程序在用麥克風（查完才跑這一次 tick 的判斷）
+    private var querying = false
+    /// 查 Core Audio 的程序物件是跨程序的呼叫，每次 20～40 毫秒，放在背景（design §21.7）；一次只查一個
+    private static let queryQueue = DispatchQueue(label: "men.chung.suikou.meeting-detector", qos: .utility)
     #if DEBUG
     /// shiyinctl meetingapp：模擬某個 app 開始、停止用麥克風
     var simulated: [String: Bool] = [:]
@@ -66,18 +72,62 @@ final class MeetingDetector {
     }
 
     func start() {
-        guard timer == nil else { return }
-        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
+        guard !started else { return }
+        started = true
+        // 設定裡打開、關掉偵測（@AppStorage 寫進 UserDefaults）時重新判斷要不要跑 Timer
+        defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshTimer() }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        refreshTimer()
     }
 
+    /// 每 2 秒的 tick 要不要跑：偵測打開時要；關掉時只要還有上次留下的狀態（通話中的 app、錄音期間用過的 app、
+    /// 已經提醒過停止）就繼續跑到清乾淨，「會議結束」的提醒、倒數時看的 meetingAppActive 才跟原本一樣。
+    /// 關掉而且什麼都沒有時 tick 不會改任何東西
+    static func needsTick(enabled: Bool, pending: Bool) -> Bool { enabled || pending }
+
+    private func refreshTimer() {
+        let pending = !activeSince.isEmpty || !inactiveSince.isEmpty || !promptedThisCall.isEmpty
+            || !usedDuringRecording.isEmpty || stopPrompted
+        let needed = Self.needsTick(enabled: Self.enabled, pending: pending)
+        if needed, timer == nil {
+            let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.tick()
+                    self?.refreshTimer()
+                }
+            }
+            timer.tolerance = 0.2
+            RunLoop.main.add(timer, forMode: .common)
+            self.timer = timer
+        } else if !needed, let timer {
+            timer.invalidate()
+            self.timer = nil
+        }
+    }
+
+    /// 時間、錄不錄音照原本在查之前取；查程序在背景，查完回主執行緒判斷（最多晚一次查詢的時間，幾十毫秒）。
+    /// 上一次還沒查完時這一次跳過（原本主執行緒卡住時 Timer 也是晚到、不補跑）
     private func tick() {
         let now = Date()
         let recording = isRecording()
-        let using = Self.enabled ? currentMeetingApps() : []
+        guard Self.enabled else { return evaluate(now: now, recording: recording, using: []) }
+        guard !querying else { return }
+        querying = true
+        Self.queryQueue.async { [weak self] in
+            let running = Self.runningMeetingApps()
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.querying = false
+                    self.evaluate(now: now, recording: recording, using: self.withSimulated(running))
+                    self.refreshTimer()
+                }
+            }
+        }
+    }
+
+    private func evaluate(now: Date, recording: Bool, using: Set<String>) {
         for bundle in Set(activeSince.keys).union(using) {
             if using.contains(bundle) {
                 inactiveSince[bundle] = nil
@@ -113,13 +163,19 @@ final class MeetingDetector {
         }
     }
 
-    /// 正在用麥克風的已知會議 app（拾音自己、系統程序不算）
-    private func currentMeetingApps() -> Set<String> {
+    /// 正在用麥克風的已知會議 app（拾音自己、系統程序不算）。只查 Core Audio，不碰主執行緒的狀態，在背景呼叫
+    private nonisolated static func runningMeetingApps() -> Set<String> {
         var result = Set<String>()
-        for object in Self.processObjects() {
-            guard Self.isRunningInput(object), let bundle = Self.bundleID(object) else { continue }
-            if let known = Self.known(bundle) { result.insert(known) }
+        for object in processObjects() {
+            guard isRunningInput(object), let bundle = bundleID(object) else { continue }
+            if let known = known(bundle) { result.insert(known) }
         }
+        return result
+    }
+
+    /// 查到的加上 DEBUG 模擬的 app（meetingapp）
+    private func withSimulated(_ running: Set<String>) -> Set<String> {
+        var result = running
         #if DEBUG
         // 模擬的 app 也經過同一套對照（helper 程序歸到主程式）
         for (bundle, on) in simulated {
@@ -177,18 +233,18 @@ final class MeetingDetector {
     }
 
     /// 已知名單裡的 ID：完全相同，或是它的 helper（前綴相同，例如 com.google.Chrome.helper）
-    static func known(_ bundle: String) -> String? {
+    nonisolated static func known(_ bundle: String) -> String? {
         let all = Array(meetingApps.keys) + Array(browsers.keys)
         return all.first { bundle == $0 || bundle.hasPrefix($0 + ".") }
     }
 
     // MARK: Core Audio 的程序物件（macOS 14.2+，不需要權限）
 
-    private static func processObjects() -> [AudioObjectID] {
+    private nonisolated static func processObjects() -> [AudioObjectID] {
         AudioHAL.objects(AudioHAL.system, kAudioHardwarePropertyProcessObjectList)
     }
 
-    private static func isRunningInput(_ object: AudioObjectID) -> Bool {
+    private nonisolated static func isRunningInput(_ object: AudioObjectID) -> Bool {
         (AudioHAL.value(object, kAudioProcessPropertyIsRunningInput, as: UInt32.self) ?? 0) != 0
     }
 
@@ -196,7 +252,7 @@ final class MeetingDetector {
         AudioHAL.value(object, kAudioProcessPropertyPID, as: pid_t.self)
     }
 
-    private static func bundleID(_ object: AudioObjectID) -> String? {
+    private nonisolated static func bundleID(_ object: AudioObjectID) -> String? {
         AudioHAL.string(object, kAudioProcessPropertyBundleID).flatMap { $0.isEmpty ? nil : $0 }
     }
 }

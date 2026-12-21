@@ -152,7 +152,7 @@ struct OnboardingView: View {
                               detail: MeetingLanguage.ui(zh: "語音輸入要用它把字打進其他 App；沒有的話會放在剪貼簿。",
                                                          en: "Dictation uses it to type into other apps; without it the text goes to the clipboard."),
                               status: axTrusted ? String(localized: "已允許") : nil) { TextInserter.requestTrust() }
-                    .onReceive(Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()) { _ in axTrusted = TextInserter.isTrusted }
+                    .modifier(AccessibilityTrustWatch(trusted: $axTrusted))
             }
             // 「錄製系統音訊」不放按鈕（畫面檢視 O-2）：macOS 的清單要等拾音第一次錄電腦聲音之後才會出現拾音
             HStack(alignment: .top, spacing: 14) {

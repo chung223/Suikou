@@ -1,6 +1,16 @@
 import AppKit
 import SwiftUI
 
+/// 錄音島的時間：獨立的小 view 自己讀 elapsedSeconds，整秒變了只重算這裡（照 RecorderClock 的做法，design §25）
+struct IslandClock: View {
+    let recorder: Recorder
+    var body: some View {
+        Text(TimeFormat.string(Double(recorder.elapsedSeconds)))
+            .font(.system(size: 12, weight: .semibold).monospacedDigit())
+            .foregroundStyle(.white)
+    }
+}
+
 /// 錄音島的畫面（design §57.1、§57.2）：黑底白字，接在瀏海兩側（沒有瀏海時是選單列下方的膠囊）。
 /// 收起：紅點、時間；提醒：展開成那一句和按鈕；偵測會議：要開始錄音嗎；滑過去：音量、最新一句、控制
 struct IslandRoot: View {
@@ -14,6 +24,9 @@ struct IslandRoot: View {
     private var wing: CGFloat { state.notch.wing }
 
     var body: some View {
+        #if DEBUG
+        let _ = DebugMetrics.bump("islandRootBody")
+        #endif
         island
             .background(HoverTracker { inside in hoverChanged(inside) })
             .fixedSize()
@@ -166,10 +179,9 @@ struct IslandRoot: View {
         }
     }
 
+    /// 時間自己讀 elapsedSeconds：每秒只重算這一小塊，不是整個島（design §25）
     private var elapsed: some View {
-        Text(TimeFormat.string(Double(model.recorder.elapsedSeconds)))
-            .font(.system(size: 12, weight: .semibold).monospacedDigit())
-            .foregroundStyle(.white)
+        IslandClock(recorder: model.recorder)
     }
 
     // MARK: 展開

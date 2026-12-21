@@ -153,21 +153,10 @@ struct SidebarView: View {
         }
     }
 
-    /// 一場會議的列：右邊的「⋯」跟右鍵同一份（R100）；選到的是多選裡的一場時，選單對整個多選
+    /// 一場會議的列（內容在 SidebarMeetingRow）：進度、選取由每一列自己讀，轉錄進度變了只重畫那一列，
+    /// 不重做整份清單的篩選、排序、分組
     private func meetingRow(_ row: MeetingRow) -> some View {
-        let selected = model.listSelection.contains(row.id)
-        return MeetingRowView(row: row, status: model.status(row))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            // 拖到資料夾、其他會議的標題、垃圾桶（R103.1）；在多選裡時拖整個多選。點一下選取（⌘、⇧ 多選）也在這裡，
-            // 不經過 List 自己的點擊、拖曳（design §77）。垃圾桶裡的不能拖。把手只蓋內容，不蓋右邊的「⋯」
-            .sidebarDragHandle(type: model.showTrash ? nil : .shiyinMeetingIDs, label: row.meeting.displayTitle,
-                               data: { Data(model.dragIDs(for: row.id).map(String.init).joined(separator: ",").utf8) }) {
-                model.clickMeetingRow(row.id, modifiers: $0)
-            }
-            // 「⋯」和右鍵：自己畫的選單（R105）；選到的是多選裡的一場時，選單對整個多選
-            .floatingRowMenu(selected: selected) { model.meetingMenu(model.dragIDs(for: row.id)) }
-            .sidebarSelectableRow(selected: selected)
+        SidebarMeetingRow(row: row)
             .tag(row.id)
     }
 
@@ -202,6 +191,11 @@ struct SidebarView: View {
 
     private var meetingList: some View {
         @Bindable var model = model
+        #if DEBUG
+        let _ = DebugMetrics.bump("sidebarListBody")
+        #endif
+        // 篩選、排序一次 body 只做一次，分組也從這一份分（以前算兩三次）
+        let rows = model.filteredMeetings
         // 多選（R88、design §62）：⌘、⇧ 點選；右鍵在選取的列上是全部
         return List(selection: $model.listSelection) {
             if model.showTrash {
@@ -211,12 +205,12 @@ struct SidebarView: View {
             }
             if model.showTrash {
                 Section {
-                    ForEach(model.filteredMeetings) { row in meetingRow(row) }
+                    ForEach(rows) { row in meetingRow(row) }
                 }
             } else {
                 // 排序、分組、篩選（R97、design §71）：標題那一列有「顯示方式」，分組時每組一段
                 // 會議列表、分組的每一組都可以收起（R101、design §75）
-                let groups = model.meetingGroups
+                let groups = model.groupMeetings(rows)
                 let grouped = model.effectiveGrouping != .none
                 let expanded = model.isSectionExpanded("meetings")
                 Section {
@@ -226,8 +220,8 @@ struct SidebarView: View {
                             SharedOthersLine(folderId: folder).selectionDisabled()
                         }
                         if model.meetingFilter.isActive { MeetingFilterBar() }
-                        if model.meetingFilter.isActive && model.filteredMeetings.isEmpty { MeetingFilterEmpty() }
-                        if model.listShowsOthersOnly && model.filteredMeetings.isEmpty {
+                        if model.meetingFilter.isActive && rows.isEmpty { MeetingFilterEmpty() }
+                        if model.listShowsOthersOnly && rows.isEmpty {
                             Text("不在資料夾裡的會議會列在這裡").font(.callout).foregroundStyle(.secondary).selectionDisabled()
                         }
                         if !grouped, let rows = groups.first?.rows {
@@ -255,9 +249,32 @@ struct SidebarView: View {
         .onKeyPress(.return) { model.sidebarReturn() ? .handled : .ignored }
         .onDeleteCommand { model.sidebarDelete() }
         .overlay {
-            if model.filteredMeetings.isEmpty && model.showTrash {
+            if rows.isEmpty && model.showTrash {
                 Text("垃圾桶是空的").foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+/// 會議清單的一列：右邊的「⋯」跟右鍵同一份（R100）；選到的是多選裡的一場時，選單對整個多選。
+/// 狀態（轉錄進度）與選取在這裡讀，轉錄進度每變一次只重畫這一列
+private struct SidebarMeetingRow: View {
+    @Environment(AppModel.self) private var model
+    let row: MeetingRow
+
+    var body: some View {
+        let selected = model.listSelection.contains(row.id)
+        MeetingRowView(row: row, status: model.status(row))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            // 拖到資料夾、其他會議的標題、垃圾桶（R103.1）；在多選裡時拖整個多選。點一下選取（⌘、⇧ 多選）也在這裡，
+            // 不經過 List 自己的點擊、拖曳（design §77）。垃圾桶裡的不能拖。把手只蓋內容，不蓋右邊的「⋯」
+            .sidebarDragHandle(type: model.showTrash ? nil : .shiyinMeetingIDs, label: row.meeting.displayTitle,
+                               data: { Data(model.dragIDs(for: row.id).map(String.init).joined(separator: ",").utf8) }) {
+                model.clickMeetingRow(row.id, modifiers: $0)
+            }
+            // 「⋯」和右鍵：自己畫的選單（R105）；選到的是多選裡的一場時，選單對整個多選
+            .floatingRowMenu(selected: selected) { model.meetingMenu(model.dragIDs(for: row.id)) }
+            .sidebarSelectableRow(selected: selected)
     }
 }

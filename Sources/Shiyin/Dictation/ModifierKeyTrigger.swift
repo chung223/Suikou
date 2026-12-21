@@ -85,6 +85,8 @@ final class ModifierKeyMonitor {
         retry = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.install() }
         }
+        // 允許後晚半秒開始聽沒差別，讓系統把喚醒跟別的計時器合併
+        retry?.tolerance = 0.5
     }
 
     func stop() {

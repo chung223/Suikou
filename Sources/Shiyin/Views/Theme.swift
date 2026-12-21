@@ -280,6 +280,7 @@ final class LevelMeterView: NSView {
     private var bars: [CALayer] = []
     private var lit = -1
     private var timer: Timer?
+    private var occlusionObserver: NSObjectProtocol?
 
     init(segments: Int, level: @escaping @MainActor () -> Float) {
         self.segments = segments
@@ -306,13 +307,31 @@ final class LevelMeterView: NSView {
         super.viewDidMoveToWindow()
         timer?.invalidate()
         timer = nil
-        guard window != nil else { return }
+        if let occlusionObserver { NotificationCenter.default.removeObserver(occlusionObserver) }
+        occlusionObserver = nil
+        guard let window else { return }
         let timer = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        // 允許晚一點點觸發，系統可以把喚醒合在一起；看得到時的節奏照舊
+        timer.tolerance = 0.008
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        // 視窗重新看得到時馬上補一次，不用等下一格
+        occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
         refresh()
+    }
+
+    /// 視窗看不到（被蓋住、收起來、在別的桌面）時不必讀音量、改顏色。
+    /// 錄音島照舊每次都更新：音量條只在滑過去展開時才有，一定看得到，沒得省，也不賭它的 occlusionState
+    private var canSkip: Bool {
+        guard let window else { return true }
+        if window is IslandPanel { return false }
+        return !window.occlusionState.contains(.visible)
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -323,6 +342,8 @@ final class LevelMeterView: NSView {
 
     /// 亮的格數變了才改顏色（跟 VUMeter 同樣的規則：最後三格是琥珀色）
     private func refresh() {
+        // 還沒畫過（lit < 0）一定要畫，不然第一次出現時會是空白的格子
+        if lit >= 0, canSkip { return }
         let value = level()
         let count = (0..<segments).filter { Float($0) < value * Float(segments) }.count
         guard count != lit else { return }

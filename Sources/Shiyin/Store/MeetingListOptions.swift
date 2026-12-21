@@ -96,8 +96,10 @@ extension AppModel {
     }
 
     /// 列表的分組（R97.2）：月份照日期新到舊（舊到新排序時反過來）；資料夾照名稱，最後是「不在資料夾」；每一段裡照排序
-    var meetingGroups: [MeetingGroup] {
-        let rows = filteredMeetings
+    var meetingGroups: [MeetingGroup] { groupMeetings(filteredMeetings) }
+
+    /// 同 `meetingGroups`，用已經算好的 `filteredMeetings`（側欄一次 body 只篩選、排序一次）
+    func groupMeetings(_ rows: [MeetingRow]) -> [MeetingGroup] {
         guard !showTrash else { return [MeetingGroup(id: "all", title: "", rows: rows)] }
         switch effectiveGrouping {
         case .none:
@@ -118,8 +120,19 @@ extension AppModel {
         }
     }
 
-    /// 「2026-11」→「2026 年 11 月」（介面語言）
+    /// 「2026-11」→「2026 年 11 月」（介面語言）。依（介面語言、月份）記住：每次重排側欄不用每組各建一個 DateFormatter；
+    /// 介面語言換了鍵就不同，照新的語言重算
     static func monthTitle(_ key: String) -> String {
+        let cacheKey = MeetingLanguage.interfaceCode + "|" + key
+        if let cached = monthTitles[cacheKey] { return cached }
+        let title = makeMonthTitle(key)
+        monthTitles[cacheKey] = title
+        return title
+    }
+
+    private static var monthTitles: [String: String] = [:]
+
+    private static func makeMonthTitle(_ key: String) -> String {
         let parts = key.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 2, let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: 1))
         else { return key }

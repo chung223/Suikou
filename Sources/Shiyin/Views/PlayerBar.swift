@@ -267,9 +267,10 @@ struct TimelineBar: View {
     let time: CurrentValueSubject<Double, Never>
     let onSeek: (Double, Bool) -> Void
     @Environment(\.snapshotMode) private var snapshotMode
+    @State private var barsCache = BarsCache()
 
     /// 一格：時間、高度比例（說話密度）、是不是低信心
-    struct Bar {
+    struct Bar: Equatable {
         let start: Double
         let end: Double
         let ratio: CGFloat
@@ -285,6 +286,20 @@ struct TimelineBar: View {
         let maxDensity = max(densities.max() ?? 1, 1)
         return zip(segments, densities).map { segment, density in
             Bar(start: segment.start, end: segment.end, ratio: 0.35 + 0.65 * CGFloat(density / maxDensity), lowConfidence: segment.lowConfidence)
+        }
+    }
+
+    /// 上次算的格子，以 segments 為鍵：播放、拖曳時 body 一直重算，逐字稿沒變就不再數每一句的字數。
+    /// 沒改過的同一份陣列比較時只看是不是同一塊記憶體，很快；改過了照樣逐句比，不同就重算
+    @MainActor final class BarsCache {
+        private var segments: [Segment]?
+        private var bars: [Bar] = []
+
+        func bars(for segments: [Segment]) -> [Bar] {
+            if let cached = self.segments, cached == segments { return bars }
+            bars = TimelineBar.bars(segments)
+            self.segments = segments
+            return bars
         }
     }
 
@@ -310,7 +325,7 @@ struct TimelineBar: View {
     }
 
     var body: some View {
-        let bars = Self.bars(segments)
+        let bars = barsCache.bars(for: segments)
         GeometryReader { geo in
             Canvas { context, size in
                 draw(context, size, bars: bars)
@@ -400,8 +415,8 @@ final class TimelinePlayheadView: NSView {
     private var source: CurrentValueSubject<Double, Never>?
     private var subscription: AnyCancellable?
     private var seconds: Double = 0
-    /// 上次畫的：播放頭的位置（半點為單位）、正在播的格子
-    private var drawn: (x: Int, playing: [Int])?
+    /// 上次畫的：播放頭的位置（半點為單位）、正在播的格子、畫到的範圍（局部重畫時要擦掉的地方）
+    private var drawn: (x: Int, playing: [Int], area: CGRect)?
 
     init(time: CurrentValueSubject<Double, Never>) {
         super.init(frame: .zero)
@@ -435,8 +450,22 @@ final class TimelinePlayheadView: NSView {
         guard duration > 0 else { return }
         let state = (x: Int((TimelineBar.playhead(value, size: bounds.size, scale: scale).minX * 2).rounded()),
                      playing: TimelineBar.playing(bars, at: value))
-        if let drawn, drawn.x == state.x, drawn.playing == state.playing { return }
-        needsDisplay = true
+        guard let drawn else {
+            needsDisplay = true
+            return
+        }
+        if drawn.x == state.x, drawn.playing == state.playing { return }
+        // 只重畫舊的、新的播放頭和正在播的格子（擦掉舊的、畫上新的），不重畫整條；外擴 2 點蓋住圓角的抗鋸齒邊
+        setNeedsDisplay(drawn.area.insetBy(dx: -2, dy: -2))
+        setNeedsDisplay(area(playing: state.playing, at: value).insetBy(dx: -2, dy: -2))
+    }
+
+    /// 正在播的格子和播放頭佔的範圍
+    private func area(playing: [Int], at seconds: Double) -> CGRect {
+        let scale = scale
+        return playing.reduce(TimelineBar.playhead(seconds, size: bounds.size, scale: scale)) {
+            $0.union(TimelineBar.rect(bars[$1], size: bounds.size, scale: scale))
+        }
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -461,7 +490,7 @@ final class TimelinePlayheadView: NSView {
         }
         let playhead = TimelineBar.playhead(seconds, size: bounds.size, scale: scale)
         NSBezierPath(roundedRect: playhead, xRadius: 1, yRadius: 1).fill()
-        drawn = (x: Int((playhead.minX * 2).rounded()), playing: playing)
+        drawn = (x: Int((playhead.minX * 2).rounded()), playing: playing, area: area(playing: playing, at: seconds))
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

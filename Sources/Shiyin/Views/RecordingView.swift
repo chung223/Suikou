@@ -216,14 +216,19 @@ struct RecordingPanel: View {
             Spacer(minLength: 0)
             // 視窗窄的時候（側邊欄打開、視窗寬 960）按鈕只留圖示，說明放在滑鼠提示。
             // 英文的字比較長，中間多一層：暫停、標記只留圖示，「停止並轉錄」保留文字
-            ViewThatFits(in: .horizontal) {
-                actionButtons(recorder).labelStyle(.titleAndIcon)
-                HStack(spacing: 14) {
-                    HStack(spacing: 14) { pauseButton(recorder); bookmarkButton(recorder); screenshotButton; subtitleButton }.labelStyle(.iconOnly)
-                    stopButton(recorder).labelStyle(.titleAndIcon)
+            // 外面包 SizeMemo 記住大小：ViewThatFits 沒選上的擺法每量一次就把裡面的按鈕整個重建一次，錄音中畫面任何地方一動
+            // （計時、即時逐字稿）整個視窗重新排版時都會再量，主執行緒四成時間花在這裡（2026-12-21 取樣）。
+            // key 是會改變按鈕大小的狀態（暫停的字、字幕的圖示），變了就重量
+            SizeMemo(key: [recorder.isPaused, model.subtitlesVisible]) {
+                ViewThatFits(in: .horizontal) {
+                    actionButtons(recorder).labelStyle(.titleAndIcon)
+                    HStack(spacing: 14) {
+                        HStack(spacing: 14) { pauseButton(recorder); bookmarkButton(recorder); screenshotButton; subtitleButton }.labelStyle(.iconOnly)
+                        stopButton(recorder).labelStyle(.titleAndIcon)
+                    }
+                    .fixedSize()
+                    actionButtons(recorder).labelStyle(.iconOnly)
                 }
-                .fixedSize()
-                actionButtons(recorder).labelStyle(.iconOnly)
             }
         }
         .padding(.horizontal, 20)
@@ -657,6 +662,63 @@ struct RecorderMeter: View {
 struct Isolated<Content: View>: View {
     @ViewBuilder let content: () -> Content
     var body: some View { content() }
+}
+
+/// 把裡面那一個 view 在各種提議下的大小記住，排版時直接回答，不往下量（design §21.12，同 InfoRowLayout 的做法）。
+/// 用在包著按鈕的 ViewThatFits：沒選上的擺法量一次就把裡面的按鈕整個重建一次，畫面上任何地方一動都會再量。
+/// 記的大小只在 key 或環境（字級、語言、外觀）變了、SwiftUI 叫 updateCache 時丟掉重量：內容會變大小的狀態都要放進 key。
+/// 換了提議（視窗寬度）各自記；放的位置、大小跟直接放一模一樣
+struct SizeMemo<Content: View>: View {
+    let key: [AnyHashable]
+    @ViewBuilder let content: () -> Content
+    var body: some View { SizeMemoLayout(key: key) { content() } }
+}
+
+struct SizeMemoLayout: Layout {
+    /// 只拿來讓 SwiftUI 發現值變了、叫 updateCache
+    let key: [AnyHashable]
+
+    struct Cache {
+        var sizes: [Key: CGSize] = [:]
+    }
+
+    /// ProposedViewSize 不能當字典的 key，拆成兩個數字
+    struct Key: Hashable {
+        let width: CGFloat?
+        let height: CGFloat?
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        #if DEBUG
+        MainActor.assumeIsolated { DebugMetrics.bump("sizeMemoMake") }
+        #endif
+        return Cache()
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        #if DEBUG
+        MainActor.assumeIsolated { DebugMetrics.bump("sizeMemoReset") }
+        #endif
+        cache = Cache()
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let key = Key(width: proposal.width, height: proposal.height)
+        if let size = cache.sizes[key] { return size }
+        #if DEBUG
+        MainActor.assumeIsolated { DebugMetrics.bump("sizeMemoMeasure") }
+        #endif
+        let size = child.sizeThatFits(proposal)
+        // 拖著視窗改大小時每個寬度都會來問一次，記太多就從頭記
+        if cache.sizes.count >= 64 { cache.sizes = [:] }
+        cache.sizes[key] = size
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: proposal)
+    }
 }
 
 /// 即時逐字稿上方一列（R132.1、design §106.4）：左邊「即時逐字稿」，右邊能翻時是「翻譯」選單。

@@ -631,7 +631,14 @@ final class Recorder {
             // 中文會議用簡體時轉成簡體（design §47.2）
             let text = AppSettings.script(text, for: self.language)
             if !text.isEmpty && text != self.volatileText { self.liveHeard() }
-            self.volatileText = text
+            // 值沒變不設：@Observable 設成同樣的值也會讓暫定行、字幕、選單重算（§25）
+            if text != self.volatileText {
+                self.volatileText = text
+            } else {
+                #if DEBUG
+                DebugMetrics.bump("volatileSame")
+                #endif
+            }
             self.onVolatileText?(text)
         }
         // 中途重新開始時，新的辨識從 0 秒算，要加上接上音訊時已經錄了多久

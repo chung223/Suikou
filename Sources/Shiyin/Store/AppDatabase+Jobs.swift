@@ -29,7 +29,7 @@ extension AppDatabase {
 
     /// 取出下一個排隊的工作，改成 running。模型還沒下載好的語言也照樣轉錄（先用 macOS 內建辨識，design §21.17）
     func claimNext(lane: JobLane) throws -> Job? {
-        // 先用讀的看有沒有排隊的（design §118.3）：閒著的時候每條線每 2 秒來問一次，不用每次都開寫入交易；
+        // 先用讀的看有沒有排隊的（design §118.3）：閒著的時候每條線一被叫醒就來問一次（jobs 表有寫入就叫醒），不用每次都開寫入交易；
         // 背景有長的寫入（重建搜尋索引、存逐字稿）時讀不會被擋，主執行緒不會卡在這裡等它寫完
         guard try pool.read({ try Self.queued(lane).fetchCount($0) > 0 }) else { return nil }
         return try pool.write { db in
@@ -141,4 +141,28 @@ extension AppDatabase {
             try Job.filter(["queued", "running"].contains(Column("status"))).order(Column("id")).fetchAll(db)
         }
     }
+
+    /// jobs 表有寫入（排新工作、改狀態、先轉錄這場…）而且交易確定寫進去之後呼叫 onChange（在寫入的執行緒上）。
+    /// 工作線閒著時靠這個醒來，不用每 2 秒來問；寫入都經過同一個 pool 的寫入連線，漏不掉哪一條呼叫路徑。
+    /// 跟資料庫活得一樣久；本地 MCP 是另一個程序、只讀 jobs，不會經過這裡
+    func observeJobs(_ onChange: @escaping @Sendable () -> Void) throws {
+        try pool.write { db in db.add(transactionObserver: JobsObserver(onChange), extent: .databaseLifetime) }
+    }
+}
+
+/// 只看 jobs 表：同一個交易改了幾列只通知一次，退回的交易不通知
+private final class JobsObserver: TransactionObserver {
+    private let onChange: @Sendable () -> Void
+    private var changed = false
+
+    init(_ onChange: @escaping @Sendable () -> Void) { self.onChange = onChange }
+
+    func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool { eventKind.tableName == Job.databaseTableName }
+    func databaseDidChange(with event: DatabaseEvent) { changed = true }
+    func databaseDidCommit(_ db: Database) {
+        guard changed else { return }
+        changed = false
+        onChange()
+    }
+    func databaseDidRollback(_ db: Database) { changed = false }
 }

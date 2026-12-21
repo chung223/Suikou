@@ -108,13 +108,32 @@ final class CloudRecords {
         if channel == .icloud { ICloudSync.shared.start() }
         refreshCounts()
         loop?.cancel()
-        loop = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
+        loop = periodic(first: .seconds(5))
+    }
+
+    /// 定時同步一輪。沒打開時 sync() 每次都直接返回，這裡就停下來不再定時醒來（loop 設成 nil）；
+    /// 開關只有 refreshCounts 會改成打開，它發現打開了、迴圈停著時再接上（resumeLoop）
+    private func periodic(first: Duration) -> Task<Void, Never> {
+        Task { [weak self] in
+            try? await Task.sleep(for: first)
             while !Task.isCancelled {
-                await self?.sync()
-                try? await Task.sleep(for: self?.usesICloud == true ? Self.icloudInterval : Self.interval)
+                guard let self, Self.keepsLooping(enabled: isEnabled) else {
+                    if !Task.isCancelled { self?.loop = nil }
+                    return
+                }
+                await sync()
+                try? await Task.sleep(for: usesICloud ? Self.icloudInterval : Self.interval)
             }
         }
+    }
+
+    /// 定時同步要不要繼續（測試用）：沒打開就停
+    nonisolated static func keepsLooping(enabled: Bool) -> Bool { enabled }
+
+    /// 開關變成打開、定時同步停著：接上（開始後先等一個間隔，同原本迴圈下一輪的時間；打開的那一刻 enable、accountChanged、changed 自己會同步一輪）
+    private func resumeLoop() {
+        guard isEnabled, loop == nil, model != nil else { return }
+        loop = periodic(first: usesICloud ? Self.icloudInterval : Self.interval)
     }
 
     /// 回到前景（design §124.3）：iCloud 馬上同步一輪；雲端紀錄上一輪超過 5 分鐘才跑（每點一下 app 都打伺服器太頻繁）
@@ -214,6 +233,7 @@ final class CloudRecords {
         (isEnabled, self.statuses) = (enabled, statuses)
         if counts != self.counts { self.counts = counts }
         tick += 1
+        resumeLoop()
     }
 
     /// 錄音只在雲端的會議（這一邊；本機只留最近的錄音，R152）：畫面用，讀記憶體裡的狀態

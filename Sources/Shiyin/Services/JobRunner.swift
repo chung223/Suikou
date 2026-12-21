@@ -37,6 +37,8 @@ final class JobRunner {
     @ObservationIgnored private var sleepers: [JobLane: Task<Void, Never>] = [:]
     /// 正在結束 app：不再領工作（terminateAll 剛放回排隊的不能被下一圈又領走）
     @ObservationIgnored private var terminating = false
+    /// 閒著時多久自己醒來再問一次：平常靠 jobs 表的寫入叫醒，這只是保險（原本每 2 秒，四條線閒著也一直醒）
+    @ObservationIgnored private var idleWait: Duration = .seconds(60)
     /// 擋住系統睡眠的 activity（每條線一個）：工作在跑時拿著，等企業伺服器（連不上、登入失效、額度用完）時放掉，
     /// 不然筆電會為了一個只是在等的工作整晚不睡（design §20.14）
     @ObservationIgnored private var activities: [JobLane: NSObjectProtocol] = [:]
@@ -74,6 +76,13 @@ final class JobRunner {
 
     func start() {
         do { try db.requeueRunning() } catch { log.error("requeue failed: \(error.localizedDescription)") }
+        // jobs 表一有寫入就叫醒閒著的線（不管哪裡排的工作、有沒有記得呼叫 wake()）；裝不上就退回每 2 秒來問
+        do {
+            try db.observeJobs { [weak self] in Task { @MainActor in self?.wake() } }
+        } catch {
+            idleWait = .seconds(2)
+            log.error("observe jobs failed: \(error.localizedDescription)")
+        }
         for lane in JobLane.allCases {
             Task { await loop(lane) }
         }
@@ -121,15 +130,21 @@ final class JobRunner {
                     onModelNeeded?(language)
                 }
             }
+            var claimFailed = false
             do { job = try db.claimNext(lane: lane) } catch {
                 log.error("claim failed: \(error.localizedDescription)")
                 job = nil
+                claimFailed = true
             }
             if let job {
                 await execute(job, lane: lane)
                 continue
             }
-            let sleeper = Task<Void, Never> { try? await Task.sleep(for: .seconds(2)) }
+            // 有新工作時 jobs 表的寫入會叫醒（start 裡裝的觀察）、模型裝好也會叫醒（AppModel）；這裡只是保險。
+            // 領工作到開始睡之間沒有 await，叫醒的 Task 排在主執行緒上，不會落在空隙裡被漏掉
+            // 領工作丟錯（例如資料庫正忙）時沒有寫入、不會有人叫醒，照原本 2 秒後再試
+            let wait = claimFailed ? Duration.seconds(2) : idleWait
+            let sleeper = Task<Void, Never> { try? await Task.sleep(for: wait, tolerance: wait / 20) }
             sleepers[lane] = sleeper
             await sleeper.value
             sleepers[lane] = nil

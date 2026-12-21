@@ -9,8 +9,9 @@ struct GlossaryPage: View {
     @FocusState private var termFocused: Bool
     /// ⇧ 點選、⇧↑↓ 從這一列算起
     @State private var anchor: Int64?
-    @State private var hovered: Int64?
     @State private var plusHovered = false
+    /// 滑鼠停在哪個詞上（GlossaryHover）
+    @State private var hover = GlossaryHover()
     /// 清單卡片的寬度：決定分幾欄（design §110）
     @State private var listWidth: CGFloat = 0
     /// 就地改一個詞（R100）：雙擊、Return、右鍵「重新命名…」
@@ -27,14 +28,21 @@ struct GlossaryPage: View {
     static var description: String { String(localized: "系統名、產品名、人名的正確寫法。轉錄時當成提示，整理時也會參考。") }
 
     var body: some View {
+        #if DEBUG
+        let _ = DebugMetrics.bump("glossaryBody")
+        #endif
+        // 一次 body 只過濾、排序一次：每一格、選取的那一排都用這一份（以前每一格各算一次整份）。
+        // 按鍵、點擊等事件當下照舊重讀最新的
+        let shown = self.shown
+        let checked = model.glossarySelection.intersection(shown.compactMap(\.id))
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     header
                     findField(proxy)
-                    toolbarRow
+                    toolbarRow(checkedCount: checked.count)
                     suggestions
-                    list(proxy)
+                    list(proxy, shown: shown, checked: checked)
                     company
                     promptPreview
                 }
@@ -137,19 +145,21 @@ struct GlossaryPage: View {
 
     // MARK: 群組那一排、選了好幾個時的那一排（R138.3、R138.4）
 
-    private var toolbarRow: some View {
+    private func toolbarRow(checkedCount: Int) -> some View {
         HStack(alignment: .center, spacing: 8) {
-            if checked.count > 1 {
-                selectionBar
+            if checkedCount > 1 {
+                selectionBar(checkedCount: checkedCount)
             } else if model.glossaryGroups.isEmpty {
                 // 還沒有詞時用不到群組
                 if !model.glossary.isEmpty {
                     Button("新增群組…") { groupSheet = .newGlossaryGroup([]) }.buttonStyle(.borderless).font(.callout)
                 }
             } else {
+                // 各組的數量掃一次全部算好（以前每個群組各掃一次）
+                let counts = groupCounts
                 FlowLayout(spacing: 6) {
-                    chip(String(localized: "全部"), .all)
-                    chip(String(localized: "未分類"), .ungrouped)
+                    chip(String(localized: "全部"), .all, counts)
+                    chip(String(localized: "未分類"), .ungrouped, counts)
                     ForEach(model.glossaryGroups) { group in
                         let entries: () -> [MenuEntry] = {
                             [.action(String(localized: "重新命名…"), icon: "pencil") { groupSheet = .glossaryGroup(group.id!) },
@@ -157,7 +167,7 @@ struct GlossaryPage: View {
                              .action(String(localized: "刪除群組…"), icon: "trash", destructive: true) { model.confirmDeleteGlossaryGroup = group.id }]
                         }
                         HStack(spacing: 0) {
-                            chip(group.name, .group(group.id!))
+                            chip(group.name, .group(group.id!), counts)
                                 .floatingContextMenu(entries)
                             // 選到的群組旁邊一顆「⋯」，同右鍵（R160.17）
                             if model.glossaryFilter == .group(group.id!) { FloatingMenuButton(entries: entries) }
@@ -177,7 +187,7 @@ struct GlossaryPage: View {
                 }
             }
             Spacer(minLength: 0)
-            if checked.count <= 1 && model.glossary.count > 1 {
+            if checkedCount <= 1 && model.glossary.count > 1 {
                 // 自己畫的選單（R105.5）：按鈕寫目前的排序
                 let sorts = [("added", String(localized: "加入順序")), ("recent", String(localized: "最近加入")), ("alpha", String(localized: "字母順序"))]
                 FloatingMenuDropdown(sorts.first { $0.0 == sort }?.1 ?? sorts[0].1, name: String(localized: "排序")) {
@@ -189,9 +199,9 @@ struct GlossaryPage: View {
         }
     }
 
-    private var selectionBar: some View {
+    private func selectionBar(checkedCount: Int) -> some View {
         HStack(spacing: 14) {
-            Text("已選 \(checked.count) 個").foregroundStyle(.secondary)
+            Text("已選 \(checkedCount) 個").foregroundStyle(.secondary)
             FloatingMenuDropdown(String(localized: "加到群組")) { groupEntries(Array(checked)) }
             if let id = groupId, let name = model.glossaryGroupName(id) {
                 Button("從「\(name)」移出") { model.setGroup(id, terms: Array(checked), on: false) }.buttonStyle(.borderless)
@@ -202,12 +212,12 @@ struct GlossaryPage: View {
         .font(.callout)
     }
 
-    private func chip(_ title: String, _ target: AppModel.GlossaryFilter) -> some View {
+    private func chip(_ title: String, _ target: AppModel.GlossaryFilter, _ counts: GroupCounts) -> some View {
         let on = filter == target
         return Button { model.glossaryFilter = target } label: {
             HStack(spacing: 4) {
                 Text(title).fontWeight(on ? .semibold : .regular)
-                Text("\(count(target))").foregroundStyle(.secondary)
+                Text("\(counts.count(target))").foregroundStyle(.secondary)
             }
             .font(.callout)
             .padding(.horizontal, 10).padding(.vertical, 4)
@@ -268,7 +278,7 @@ struct GlossaryPage: View {
 
     // MARK: 清單（R138.4）
 
-    @ViewBuilder private func list(_ proxy: ScrollViewProxy) -> some View {
+    @ViewBuilder private func list(_ proxy: ScrollViewProxy, shown: [GlossaryTerm], checked: Set<Int64>) -> some View {
         if model.glossary.isEmpty {
             Text("還沒有詞彙。在上面的框打字按 Return 加入；用詞修正時勾選「加進詞彙表」也會加到這裡。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -285,7 +295,7 @@ struct GlossaryPage: View {
                 ForEach(0..<columns, id: \.self) { column in
                     VStack(spacing: 0) {
                         ForEach(rows.dropFirst(column * perColumn).prefix(perColumn)) { term in
-                            cell(term).id(term.id)
+                            cell(term, selected: checked.contains(term.id ?? -1)).id(term.id)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .top)
@@ -303,12 +313,13 @@ struct GlossaryPage: View {
             .onKeyPress(.leftArrow) { move(-rowsPerColumn, proxy, clamp: true) }
             .onKeyPress(.rightArrow) { move(rowsPerColumn, proxy, clamp: true) }
             .onKeyPress(.return) {
-                guard editingTerm == nil, checked.count == 1, let term = model.glossary.first(where: { $0.id == checked.first }) else { return .ignored }
+                // 按下去當下的選取（self.checked），不是畫面那時候的
+                guard editingTerm == nil, self.checked.count == 1, let term = model.glossary.first(where: { $0.id == self.checked.first }) else { return .ignored }
                 startEditing(term)
                 return .handled
             }
             .onKeyPress(.escape) {
-                guard editingTerm == nil, !checked.isEmpty else { return .ignored }
+                guard editingTerm == nil, !self.checked.isEmpty else { return .ignored }
                 clearSelection()
                 return .handled
             }
@@ -321,44 +332,48 @@ struct GlossaryPage: View {
         }
     }
 
-    /// 一格：詞、接著灰色小字的群組名、滑過或選到時的「⋯」
-    private func cell(_ term: GlossaryTerm) -> some View {
+    /// 一格：詞、接著灰色小字的群組名、滑過或選到時的「⋯」。
+    /// 滑過的狀態由格子自己讀（GlossaryHoverCell），滑鼠移動只重算格子，不重算整頁；
+    /// 格子用到的頁面狀態都在這裡先讀好傳進去
+    private func cell(_ term: GlossaryTerm, selected: Bool) -> some View {
         let id = term.id ?? -1
-        let selected = checked.contains(id)
-        let showsMore = hovered == id || selected
-        return HStack(spacing: 6) {
-            if editingTerm == id {
-                TextField("詞彙", text: $termText)
-                    .textFieldStyle(.plain)
-                    .focused($termFocused)
-                    .onSubmit { saveTerm(term) }
-                    .onExitCommand { editingTerm = nil }
-                    // 點到別處（失去焦點）也存，同 Finder 改檔名
-                    .onChange(of: termFocused) { _, focused in if !focused && editingTerm == id { saveTerm(term) } }
-                    .focusEffectDisabled()
-                    .sheetFieldBox(focused: termFocused, compact: true)
-            } else {
-                Text(term.term).lineLimit(1).truncationMode(.tail)
-                    .layoutPriority(1)
-                // 在哪些群組（R126.3）：灰色小字接在詞後面
-                let names = groups(of: term).compactMap(model.glossaryGroupName)
-                if !names.isEmpty {
-                    Text(names.joined(separator: MeetingLanguage.ui(zh: "、", en: ", "))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        let editing = editingTerm == id
+        let focused = editing ? termFocused : false
+        let text = $termText
+        let focus = $termFocused
+        // 在哪些群組（R126.3）：灰色小字接在詞後面
+        let names = editing ? [] : groups(of: term).compactMap(model.glossaryGroupName)
+        return GlossaryHoverCell(hover: hover, id: id) { hovered in
+            let showsMore = hovered || selected
+            HStack(spacing: 6) {
+                if editing {
+                    TextField("詞彙", text: text)
+                        .textFieldStyle(.plain)
+                        .focused(focus)
+                        .onSubmit { saveTerm(term) }
+                        .onExitCommand { editingTerm = nil }
+                        // 點到別處（失去焦點）也存，同 Finder 改檔名
+                        .onChange(of: focused) { _, focused in if !focused && editingTerm == id { saveTerm(term) } }
+                        .focusEffectDisabled()
+                        .sheetFieldBox(focused: focused, compact: true)
+                } else {
+                    Text(term.term).lineLimit(1).truncationMode(.tail)
+                        .layoutPriority(1)
+                    if !names.isEmpty {
+                        Text(names.joined(separator: MeetingLanguage.ui(zh: "、", en: ", "))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    FloatingMenuButton { menuEntries(for: term) }
+                        .opacity(showsMore ? 1 : 0)
+                        .allowsHitTesting(showsMore)
                 }
-                Spacer(minLength: 4)
-                FloatingMenuButton { menuEntries(for: term) }
-                    .opacity(showsMore ? 1 : 0)
-                    .allowsHitTesting(showsMore)
             }
-        }
-        .padding(.leading, 10)
-        .padding(.trailing, 4)
-        .frame(height: 30)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color.primary.opacity(selected ? 0.11 : hovered == id ? 0.06 : 0)))
-        .contentShape(Rectangle())
-        .onHover { inside in
-            if inside { hovered = id } else if hovered == id { hovered = nil }
+            .padding(.leading, 10)
+            .padding(.trailing, 4)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(selected ? 0.11 : hovered ? 0.06 : 0)))
+            .contentShape(Rectangle())
         }
         .onTapGesture { click(term) }
         // 右鍵：自己畫的選單（R105.5），同「⋯」
@@ -516,13 +531,31 @@ struct GlossaryPage: View {
 
     private func groups(of term: GlossaryTerm) -> [Int64] { model.glossaryMemberships[term.id ?? -1] ?? [] }
 
-    private func count(_ filter: AppModel.GlossaryFilter) -> Int {
-        switch filter {
-        case .all: model.glossary.count
-        case .ungrouped: model.glossary.count { groups(of: $0).isEmpty }
-        case .group(let id): model.glossary.count { groups(of: $0).contains(id) }
+    /// 群組那一排每一顆的數量：全部、未分類、各群組（一個詞在同一組記了兩次也只算一次，同逐組數）
+    struct GroupCounts: Equatable {
+        var all = 0
+        var ungrouped = 0
+        var byGroup: [Int64: Int] = [:]
+
+        init(terms: [GlossaryTerm], groups: (GlossaryTerm) -> [Int64]) {
+            all = terms.count
+            for term in terms {
+                let ids = groups(term)
+                if ids.isEmpty { ungrouped += 1 }
+                for id in Set(ids) { byGroup[id, default: 0] += 1 }
+            }
+        }
+
+        func count(_ filter: AppModel.GlossaryFilter) -> Int {
+            switch filter {
+            case .all: all
+            case .ungrouped: ungrouped
+            case .group(let id): byGroup[id] ?? 0
+            }
         }
     }
+
+    private var groupCounts: GroupCounts { GroupCounts(terms: model.glossary, groups: groups(of:)) }
 
     /// 這一組的詞，照選的排序（R126.5）
     private var inFilter: [GlossaryTerm] {
@@ -541,7 +574,8 @@ struct GlossaryPage: View {
     /// 目前列出來的詞（框裡有字時只有符合的）
     private var shown: [GlossaryTerm] {
         let q = model.glossaryQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        return q.isEmpty ? inFilter : inFilter.filter { model.glossaryMatches($0, query: q) }
+        let terms = inFilter
+        return q.isEmpty ? terms : terms.filter { model.glossaryMatches($0, query: q) }
     }
 
     private var shownIds: [Int64] { shown.compactMap(\.id) }
@@ -587,6 +621,27 @@ struct GlossaryPage: View {
         listFocused = true
         guard let id = term.id, !text.isEmpty, text != term.term else { return }
         model.renameTerm(id, to: text)
+    }
+}
+
+/// 詞彙表的一格：滑過的狀態只在這一格（不放整頁），滑鼠移動只重畫這一格。內容由頁面照滑過與否畫
+/// 滑鼠停在哪個詞上：原本是整頁的 @State，一動整頁重算；放進自己的物件後只有讀它的格子重算。
+/// 照舊用詞的 id 記（不跟著格子的身分），欄數變了、格子換欄時停留的狀態不會掉
+@Observable @MainActor
+private final class GlossaryHover {
+    var id: Int64?
+}
+
+private struct GlossaryHoverCell<Content: View>: View {
+    let hover: GlossaryHover
+    let id: Int64
+    @ViewBuilder let content: (Bool) -> Content
+
+    var body: some View {
+        content(hover.id == id)
+            .onHover { inside in
+                if inside { hover.id = id } else if hover.id == id { hover.id = nil }
+            }
     }
 }
 

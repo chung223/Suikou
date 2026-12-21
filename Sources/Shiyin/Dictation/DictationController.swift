@@ -93,8 +93,19 @@ final class DictationController {
     /// 驗證用：最後一次兩個辨識器各自的結果與台灣版花的時間（dictatefile 寫進輸出）
     var debugASR: [String: Any] = [:]
     var debugApp: AppTone.Target?
+    /// 驗證用的計時（dictatefile 輸出）：放開的時間、等系統辨識收尾花多久
+    private var debugStoppedAt: Date?
+    private var debugFinishMs = 0
+
+    /// 放開到要貼上（或交給 resultSink）花多久
+    private func debugMarkDelivered() {
+        if let debugStoppedAt { debugASR["deliverMs"] = Self.ms(since: debugStoppedAt) }
+    }
     #endif
     private let bridge = SampleBridge()
+    /// 放開時提早送出的台灣版辨識（startEarlyTaiwan）；taiwanLast 留著最後一個，下一次要等它停了才送
+    private var taiwanTask: Task<TaiwanRun?, Never>?
+    private var taiwanLast: Task<TaiwanRun?, Never>?
     /// 這次用的台灣版模型資料夾（nil＝系統辨識）
     private var taiwanDirectory: URL?
     private var settingsObserver: NSObjectProtocol?
@@ -132,9 +143,27 @@ final class DictationController {
             let language = AppSettings.defaultMeetingLanguage
             Task { try? await LiveTranscriber.ensureAssets(language) }
             TaiwanASRModel.shared.startAutoUpdate()
+            warmTables()
         } else {
             DictationHotKey.shared.register(nil)
             if phase == .listening { cancel() }
+        }
+    }
+
+    private var warmedEnglish = false
+    private var warmedScript = false
+
+    /// 在背景先讀字表（各只讀一次），第一次語音輸入不用在主執行緒等：
+    /// 英文單字表（約 60 萬位元組，static let）只在開了詞彙修正時讀；繁簡字表（1.1 MB，有鎖）只在用台灣版模型時讀。
+    /// 台灣版模型本身（241 MB）不先載入，照舊按下快捷鍵才載
+    private func warmTables() {
+        if DictationSettings.fixTerms, !warmedEnglish {
+            warmedEnglish = true
+            Task.detached(priority: .utility) { _ = EnglishTermFix.bundledIsEnglishWord }
+        }
+        if TaiwanASRModel.activeDirectory != nil, !warmedScript {
+            warmedScript = true
+            Task.detached(priority: .utility) { _ = try? ChineseScript.tables() }
         }
     }
 
@@ -182,6 +211,25 @@ final class DictationController {
         notice = nil
         noticeNeedsTrust = false
         language = AppSettings.defaultMeetingLanguage
+
+        // 先開麥克風，再讀選取的文字（輔助使用最多等 0.3 秒）與 Keychain：這段時間說的話才不會漏掉。
+        // 收到的聲音先存在 bridge，辨識器好了一起送；膠囊要等 editTarget 決定後才切到「聽」，顯示的字不會閃
+        let input = source ?? BeanMicrophoneSource.make(deviceUID: AppSettings.inputDeviceUID)
+        let bridge = bridge
+        bridge.reset()
+        // 台灣版辨識（§4）：先載入，放開時整段送進去；錄下這次的聲音
+        taiwanDirectory = TaiwanASRModel.activeDirectory
+        bridge.keepsRecording = taiwanDirectory != nil
+        if let dir = taiwanDirectory { Task.detached { _ = try? await TaiwanASR.shared.prepare(dir) } }
+        bridge.onLevel = { value in Task { @MainActor in DictationController.shared.updateLevel(value) } }
+        input.onSamples = { samples in bridge.push(samples) }
+        var micFailed = false
+        do {
+            try input.start()
+        } catch {
+            micFailed = true
+        }
+
         targetApp = AppTone.frontmost()
         editTarget = nil
         if DictationSettings.voiceEdit, DictationEditor.isAvailable,
@@ -193,18 +241,7 @@ final class DictationController {
         if let debugApp { targetApp = debugApp }
         #endif
 
-        let input = source ?? BeanMicrophoneSource.make(deviceUID: AppSettings.inputDeviceUID)
-        let bridge = bridge
-        bridge.reset()
-        // 台灣版辨識（§4）：先載入，放開時整段送進去；錄下這次的聲音
-        taiwanDirectory = TaiwanASRModel.activeDirectory
-        bridge.keepsRecording = taiwanDirectory != nil
-        if let dir = taiwanDirectory { Task.detached { _ = try? await TaiwanASR.shared.prepare(dir) } }
-        bridge.onLevel = { value in Task { @MainActor in DictationController.shared.updateLevel(value) } }
-        input.onSamples = { samples in bridge.push(samples) }
-        do {
-            try input.start()
-        } catch {
+        if micFailed {
             show(MeetingLanguage.ui(zh: "麥克風打不開", en: "Couldn't open the microphone"), problem: true)
             return
         }
@@ -245,6 +282,10 @@ final class DictationController {
         DictationHotKey.shared.setEscapeEnabled(false)
         mic?.stop()
         mic = nil
+        #if DEBUG
+        debugStoppedAt = Date()
+        #endif
+        startEarlyTaiwan()
         let live = live
         let startTask = startTask
         Task { [weak self] in
@@ -257,9 +298,49 @@ final class DictationController {
                     group.cancelAll()
                 }
             }
+            #if DEBUG
+            if let self, let stoppedAt = self.debugStoppedAt { self.debugFinishMs = Self.ms(since: stoppedAt) }
+            #endif
             await self?.deliver()
         }
     }
+
+    /// 放開時先拿錄音送台灣版辨識，跟等系統辨識收尾（最多 3 秒）同時跑。
+    /// 只是提早算：deliver 照原本的時間點、原本的條件再取一次錄音，樣本數一樣（錄音只會往後加）才用這份結果，
+    /// 不一樣（停麥克風後又進來最後一包）就照原本的做法重算，結果跟一前一後跑逐字相同
+    private func startEarlyTaiwan() {
+        guard let dir = taiwanDirectory else { return }
+        let bridge = bridge
+        let previous = taiwanLast
+        let task = Task { @MainActor () -> TaiwanRun? in
+            // 等麥克風佇列上可能還在排的最後一包先進來，取到的通常就是完整的錄音
+            try? await Task.sleep(for: .milliseconds(30))
+            // 被取消（出錯、重來）或很小聲（deliver 不會送台灣版）就不算；跟 reset 都在主執行緒，不會取到清掉一半的
+            guard !Task.isCancelled, bridge.peakLevel >= Self.speechLevel else { return nil }
+            let samples = bridge.peekRecording()
+            // 上一次被取消、還沒停下來的辨識先跑完：同一個模型一次只算一段，跟原本一樣
+            _ = await previous?.value
+            guard !Task.isCancelled else { return nil }
+            let began = Date()
+            let output: Result<String?, any Error>
+            do {
+                output = .success(try await TaiwanASR.shared.transcribe(samples, directory: dir))
+            } catch {
+                output = .failure(error)
+            }
+            return TaiwanRun(samples: samples.count, output: output, ms: Self.ms(since: began))
+        }
+        taiwanTask = task
+        taiwanLast = task
+    }
+
+    private struct TaiwanRun {
+        var samples: Int
+        var output: Result<String?, any Error>
+        var ms: Int
+    }
+
+    private static func ms(since date: Date) -> Int { Int(Date().timeIntervalSince(date) * 1000) }
 
     /// Esc、提示框的「取消」：什麼都不打
     func cancel() {
@@ -285,26 +366,48 @@ final class DictationController {
         var taiwanOutput = ""
         // 台灣版辨識：整段錄音送進去，標點從系統辨識搬過來；失敗、太短太長、辨識出空的就照用系統辨識
         if !quiet, let dir = taiwanDirectory {
+            // 放開時已經提早送出的那一份（startEarlyTaiwan）：先等它好，再照原本的時間點取錄音
+            let waitBegan = Date()
+            let early = await taiwanTask?.value
+            let waitMs = Self.ms(since: waitBegan)
             let samples = bridge.takeRecording()
             let began = Date()
-            do {
-                if let output = try await TaiwanASR.shared.transcribe(samples, directory: dir), !output.isEmpty {
+            let result: Result<String?, any Error>
+            let reused = early != nil && early?.samples == samples.count
+            if reused, let early {
+                result = early.output
+            } else {
+                do {
+                    result = .success(try await TaiwanASR.shared.transcribe(samples, directory: dir))
+                } catch {
+                    result = .failure(error)
+                }
+            }
+            switch result {
+            case .success(let output):
+                if let output, !output.isEmpty {
                     taiwanOutput = output
                     // 跟會議轉錄的 Qwen 一樣套語言的用字修正（「里」→「裡」這類），簡體介面再轉回簡體
                     let taiwan = AppSettings.script(language.profile.fixScript(output), for: language)
                     raw = system.isEmpty ? taiwan : PunctuationTransfer.apply(from: system, to: taiwan)
                 }
-            } catch {
+            case .failure(let error):
                 log.error("taiwan asr failed: \(error.localizedDescription, privacy: .public)")
             }
             #if DEBUG
-            debugASR = ["system": system, "taiwan": raw, "taiwanOutput": taiwanOutput, "samples": samples.count, "taiwanMs": Int(Date().timeIntervalSince(began) * 1000)]
+            // taiwanMs：辨識本身花的時間；taiwanWaitMs：系統辨識收尾後還要等台灣版多久（平行跑省下的就看這個）
+            debugASR = ["system": system, "taiwan": raw, "taiwanOutput": taiwanOutput, "samples": samples.count,
+                        "taiwanMs": reused ? (early?.ms ?? 0) : Self.ms(since: began),
+                        "taiwanWaitMs": reused ? waitMs : waitMs + Self.ms(since: began), "taiwanEarly": reused]
             #endif
         } else {
             #if DEBUG
             debugASR = ["system": system]
             #endif
         }
+        #if DEBUG
+        debugASR["finishMs"] = debugFinishMs
+        #endif
         guard !raw.isEmpty else {
             reset()
             resultSink?("")
@@ -332,13 +435,26 @@ final class DictationController {
             }
         }
         lastResult = result
+        #if DEBUG
+        let recordBegan = Date()
+        #endif
         record(result, heard: raw, kind: .dictation)
+        #if DEBUG
+        debugASR["recordMs"] = Self.ms(since: recordBegan)
+        debugMarkDelivered()
+        #endif
         reset()
         if let resultSink {
             resultSink(result)
             return
         }
+        #if DEBUG
+        let insertBegan = Date()
+        #endif
         let outcome = await TextInserter.insert(result)
+        #if DEBUG
+        debugASR["insertMs"] = Self.ms(since: insertBegan)
+        #endif
         if outcome == .copiedOnly {
             show(MeetingLanguage.ui(zh: "已複製，按 ⌘V 貼上", en: "Copied. Press ⌘V to paste."), needsTrust: true)
         } else if polishFailed {
@@ -361,6 +477,9 @@ final class DictationController {
         }
         lastResult = output
         record(output, heard: instruction, kind: .edit)
+        #if DEBUG
+        debugMarkDelivered()
+        #endif
         reset()
         if let resultSink {
             resultSink(output)
@@ -388,6 +507,9 @@ final class DictationController {
         pressedAt = nil
         level = 0
         startTask = nil
+        // 提早送出的台灣版辨識：出錯、取消、做完都在這裡收掉，上一次的結果不會漏到下一次
+        taiwanTask?.cancel()
+        taiwanTask = nil
         bridge.reset()
     }
 
@@ -496,6 +618,11 @@ final class SampleBridge: @unchecked Sendable {
     /// 拿走這次錄下的聲音
     func takeRecording() -> [Float] {
         lock.withLock { let r = recording; recording = []; return r }
+    }
+
+    /// 看一下目前錄到的（不拿走）：陣列是寫入時才複製，之後沒有新的聲音就不花力氣
+    func peekRecording() -> [Float] {
+        lock.withLock { recording }
     }
 
     /// 這次聽到的最大音量（0～1）：整段都很小聲就當成沒講話（系統辨識遇到靜音偶爾會冒出一個字）

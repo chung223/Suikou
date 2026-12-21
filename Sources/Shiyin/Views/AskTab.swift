@@ -631,9 +631,12 @@ struct AnswerContent {
         return String(Character(scalar))
     }
 
+    /// 「【會議 N】」的樣式只編一次：每次畫回答的每一句都要用，不用每次重新編
+    private static let meetingNumberPattern = try? NSRegularExpression(pattern: #"【會議\s*(\d+)】|【会議\s*(\d+)】|【会议\s*(\d+)】|\[Meeting\s*(\d+)\]"#)   // l10n-skip
+
     /// 「【會議 74】」「[Meeting 74]」「【会議 74】」：後面已經接著那場的標題就拿掉，不然換成標題；找不到標題的不動
     static func replacingMeetingNumbers(_ text: String, titles: (Int64) -> String?) -> String {
-        guard let regex = try? NSRegularExpression(pattern: #"【會議\s*(\d+)】|【会議\s*(\d+)】|【会议\s*(\d+)】|\[Meeting\s*(\d+)\]"#) else { return text }   // l10n-skip
+        guard let regex = meetingNumberPattern else { return text }
         var result = text
         for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
             guard let whole = Range(match.range, in: result) else { continue }

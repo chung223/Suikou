@@ -10,6 +10,8 @@ enum AppDialog {
     /// 要開在主視窗、但主視窗看不到（縮在 Dock、關著、剛打開還沒出現）的：主視窗出現時再打開（同原本掛在主視窗的警告框）
     private static var pending: [String: ConfirmRequest] = [:]
     private static var retry: Timer?
+    /// 等主視窗時聽的通知（watchMainWindow），等到了就移除
+    private static var watchers: [NSObjectProtocol] = []
 
     /// 主視窗（有側欄的那個）
     static var mainWindow: NSWindow? {
@@ -28,19 +30,35 @@ enum AppDialog {
         present(request, in: mainWindow)
     }
 
-    /// 有在等的時候每 0.5 秒看一次：在背景打開、從 Dock 還原的主視窗不一定變成 key，視窗的通知等不到（2026-12-12 實測）
+    /// 有在等的時候每 0.5 秒看一次：在背景打開、從 Dock 還原的主視窗不一定變成 key，視窗的通知等不到（2026-12-12 實測）。
+    /// 視窗露出來、從 Dock 還原、app 取消隱藏、回到前景時也馬上看一次（不用等到下一輪），Timer 留著當保險
     private static func watchMainWindow() {
         guard retry == nil else { return }
-        retry = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { timer in
-            MainActor.assumeIsolated {
-                guard pending.isEmpty || mainWindow != nil else { return }
-                timer.invalidate()
-                retry = nil
-                let waiting = pending.values.sorted { $0.id < $1.id }
-                pending = [:]
-                waiting.forEach(presentOnMain)
-            }
+        let timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            MainActor.assumeIsolated { flushPending() }
         }
+        timer.tolerance = 0.1
+        retry = timer
+        let center = NotificationCenter.default
+        for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didDeminiaturizeNotification,
+                     NSApplication.didUnhideNotification, NSApplication.didBecomeActiveNotification] {
+            // 通知可能在視窗正要排列時送來：排到下一輪再開彈窗
+            watchers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                Task { @MainActor in flushPending() }
+            })
+        }
+    }
+
+    /// 主視窗看得到了（或已經沒有在等的）：停止等待，把等著的打開
+    private static func flushPending() {
+        guard retry != nil, pending.isEmpty || mainWindow != nil else { return }
+        retry?.invalidate()
+        retry = nil
+        watchers.forEach { NotificationCenter.default.removeObserver($0) }
+        watchers = []
+        let waiting = pending.values.sorted { $0.id < $1.id }
+        pending = [:]
+        waiting.forEach(presentOnMain)
     }
 
     /// 在 window（沒給就是按鈕所在的視窗）最上層的彈窗上打開

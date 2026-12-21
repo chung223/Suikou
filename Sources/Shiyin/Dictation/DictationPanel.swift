@@ -59,6 +59,8 @@ final class DictationPanel {
         let host = IslandHostingView(rootView: DictationCapsule(controller: controller))
         host.frame = panel.contentRect(forFrameRect: panel.frame)
         host.autoresizingMask = [.width, .height]
+        // 面板固定 420×120、內容貼底：不用每次重畫都量字的大小、更新視窗的大小限制
+        host.sizingOptions = []
         panel.contentView = host
         return panel
     }
@@ -117,7 +119,7 @@ struct DictationCapsule: View {
         } else if controller.phase == .listening {
             HStack(spacing: 10) {
                 Circle().fill(SuikouPalette.ember).frame(width: 8, height: 8)
-                LevelBar(level: controller.level).frame(width: 46, height: 4)
+                LevelBar(controller: controller).frame(width: 46, height: 4)
                 Text(listeningText)
                     .font(.system(size: 13))
                     .foregroundStyle(controller.text.isEmpty ? SuikouPalette.inkSoft : SuikouPalette.ink)
@@ -148,11 +150,13 @@ struct DictationCapsule: View {
     }
 }
 
-/// 橫向的細音量條：只在聽的時候更新（音量約每 0.07 秒一次），慢慢跟上
+/// 橫向的細音量條：只在聽的時候更新（音量約每 0.07 秒一次），慢慢跟上。
+/// 自己讀 level：音量變了只重算這條，膠囊（含邊框光）不跟著重算
 private struct LevelBar: View {
-    let level: Float
+    let controller: DictationController
 
     var body: some View {
+        let level = controller.level
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(SuikouPalette.hairline)

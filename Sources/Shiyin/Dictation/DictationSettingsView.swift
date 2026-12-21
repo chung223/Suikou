@@ -22,7 +22,6 @@ struct DictationSettingsView: View {
     @State private var held = HeldModifiers()
     /// 錄快捷鍵時按的鍵不能用：說明為什麼（原本默默忽略，看起來像沒反應）
     @State private var recordHint: String?
-    private let trustTimer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
     private var shortcut: DictationShortcut? { storedHotKey.isEmpty ? nil : DictationShortcut(stored: storedHotKey) ?? .default }
     private var polishReason: String? { DictationPolisher.unavailableReason }
@@ -229,7 +228,7 @@ struct DictationSettingsView: View {
             .disabled(!enabled)
         }
         .formStyle(.grouped)
-        .onReceive(trustTimer) { _ in trusted = TextInserter.isTrusted }
+        .modifier(AccessibilityTrustWatch(trusted: $trusted))
         .onAppear { refreshHotKeyStatus() }
         .onDisappear { stopRecording() }
         // 錄到一半切去別的 App：要停下來，不然原本的快捷鍵一直是放掉的，按了沒反應
@@ -298,5 +297,28 @@ struct DictationSettingsView: View {
             hotKeyFailed = DictationSettings.enabled && DictationSettings.shortcut != nil && DictationSettings.shortcut?.solo == nil
                 && !DictationHotKey.shared.isRegistered
         }
+    }
+}
+
+/// 輔助使用權限（設定的語音輸入頁、第一次打開的引導共用）：頁面開著時每 1.5 秒查一次（跟原本一樣，允許、取消畫面都自己跟上），
+/// 回到前景時也查一次。值有變才寫回，不讓畫面每 1.5 秒白白重算；計時跟著畫面走，畫面重建不會重訂
+struct AccessibilityTrustWatch: ViewModifier {
+    @Binding var trusted: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1.5), tolerance: .seconds(0.3))
+                    guard !Task.isCancelled else { return }
+                    refresh()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+    }
+
+    private func refresh() {
+        let now = TextInserter.isTrusted
+        if now != trusted { trusted = now }
     }
 }

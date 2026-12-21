@@ -12,8 +12,6 @@ struct NotesPage: View {
     let detail: MeetingDetail
     @State private var editing: MeetingNotes?
     @State private var base: MeetingNotes?
-    /// 心智圖的縮放（design §65）：換會議時這個 view 跟著換，回到預設；切回條列時清掉
-    @State private var mindMapZoom: Double?
     /// 條列分批畫到第幾塊（design §21.12）：換會議、換分頁時這個 view 跟著換；從編輯、心智圖、人物切回條列時歸零，一樣分批畫
     @State private var shownBlocks = 0
     /// 畫完一次了：之後紀錄變了（多一段、看別的版本、雲端更新）一律整頁畫。不然前面多出一段時後面的塊號往後移，
@@ -163,8 +161,8 @@ struct NotesPage: View {
                     .padding(.top, 24)
                     .padding(.bottom, 26)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                MindMapView(layout: layout, language: detail.meeting.meetingLanguage, availableWidth: width,
-                            onSeek: model.player.isLoaded ? { model.player.seek(to: $0) } : nil, zoom: $mindMapZoom)
+                MindMapZoomHost(layout: layout, language: detail.meeting.meetingLanguage, availableWidth: width,
+                                onSeek: model.player.isLoaded ? { model.player.seek(to: $0) } : nil)
             }
         }
         return Group {
@@ -176,7 +174,6 @@ struct NotesPage: View {
                 }
             }
         }
-        .onDisappear { mindMapZoom = nil }   // 切回條列、編輯、換分頁時回到預設（R91.3）
     }
 
     private func finish(_ save: Bool, automatically: Bool = false) {
@@ -187,6 +184,21 @@ struct NotesPage: View {
 
     private var templateName: String {
         String(localized: "範本：") + (model.templates.first { $0.id == detail.meeting.templateId }?.displayName ?? String(localized: "一般會議"))
+    }
+}
+
+/// 心智圖和它的縮放（design §65）：縮放放在這裡、不放 NotesPage，兩指縮放每一格只重畫心智圖，
+/// 不重算 MindMap.tree、layout，也不重排頁首。換會議時跟著 NotesPage 換掉，回到預設
+private struct MindMapZoomHost: View {
+    let layout: MindMap.Layout
+    let language: MeetingLanguage
+    let availableWidth: Double
+    let onSeek: ((Double) -> Void)?
+    @State private var zoom: Double?
+
+    var body: some View {
+        MindMapView(layout: layout, language: language, availableWidth: availableWidth, onSeek: onSeek, zoom: $zoom)
+            .onDisappear { zoom = nil }   // 切回條列、編輯、換分頁時回到預設（R91.3）
     }
 }
 

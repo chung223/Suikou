@@ -257,8 +257,10 @@ struct TranscriptTab: View {
                     }
                     .onChange(of: query) { _, _ in
                         matchCursor = 0
-                        currentMatch = matches.first
-                        if let first = matches.first { proxy.scrollTo(first, anchor: .center) }
+                        // 每打一個字只找一次（matches 每讀一次就掃一遍整份逐字稿）
+                        let first = matches.first
+                        currentMatch = first
+                        if let first { proxy.scrollTo(first, anchor: .center) }
                     }
                     // 單段編輯的草稿（design §21.15、R20.6）：換分頁、換會議、結束拾音都還在
                     .onAppear(perform: restoreEditDraft)
@@ -316,7 +318,9 @@ struct TranscriptTab: View {
     }
 
     private var searchBar: some View {
-        HStack(spacing: 10) {
+        // 搜尋列裡的筆數、停用都用這一份（matches 每讀一次就掃一遍整份逐字稿）
+        let found = matches
+        return HStack(spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("搜尋逐字稿", text: $query)
@@ -325,7 +329,7 @@ struct TranscriptTab: View {
                     // ⇧Return 是上一個（R111.2）：onSubmit 拿不到修飾鍵，看送來的這個事件
                     .onSubmit { step(NSApp.currentEvent?.modifierFlags.contains(.shift) == true ? -1 : 1) }
                 if !query.isEmpty {
-                    Text(matches.isEmpty ? "找不到" : "\(min(matchCursor + 1, matches.count))／\(matches.count) 段")
+                    Text(found.isEmpty ? "找不到" : "\(min(matchCursor + 1, found.count))／\(found.count) 段")
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -340,7 +344,7 @@ struct TranscriptTab: View {
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
-                    .disabled(matches.isEmpty)
+                    .disabled(found.isEmpty)
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
@@ -360,12 +364,12 @@ struct TranscriptTab: View {
             // ⌘G、⇧⌘G（R111.2）：沒有符合的段落時停用，不吃掉快捷鍵
             Button("下一個") { step(1) }
                 .keyboardShortcut("g")
-                .disabled(matches.isEmpty)
+                .disabled(found.isEmpty)
                 .hidden()
                 .frame(width: 0)
             Button("上一個") { step(-1) }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
-                .disabled(matches.isEmpty)
+                .disabled(found.isEmpty)
                 .hidden()
                 .frame(width: 0)
             if !detail.speakers.isEmpty {

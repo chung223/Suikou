@@ -850,7 +850,7 @@ CREATE TABLE drafts (meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELE
 
 ### 21.7 偵測會議（R19.4，D31）
 
-- `MeetingDetector`（`Services/`）：每 2 秒讀一次系統的 `kAudioHardwarePropertyProcessObjectList`，每個程序讀 `kAudioProcessPropertyBundleID`、`kAudioProcessPropertyIsRunningInput`（35 個程序左右，開銷很小；比監聽每個程序的變化簡單，程序來來去去也不用管理監聽）。不需要任何權限（2026-10-19 實測：從終端機讀得到，沒有跳出詢問）。bundle ID 用前綴比對：瀏覽器、Teams 常由 helper 程序開麥克風（例如 `com.google.Chrome.helper`）。
+- `MeetingDetector`（`Services/`）：每 2 秒讀一次系統的 `kAudioHardwarePropertyProcessObjectList`，每個程序讀 `kAudioProcessPropertyBundleID`、`kAudioProcessPropertyIsRunningInput`（35 個程序左右，開銷很小；比監聽每個程序的變化簡單，程序來來去去也不用管理監聽）。這些是跨程序的查詢，一次 20～40 ms（2026-12-21 取樣），在背景佇列查（一次只查一個，上一次沒查完就跳過這一次）；時間、錄不錄音照舊在查之前取，查完回主執行緒跑同樣的判斷，提醒最多晚幾十毫秒（`meetingapp` 模擬時開始、結束的提醒出現時間跟原本一樣：7.0／12.2 秒）。不需要任何權限（2026-10-19 實測：從終端機讀得到，沒有跳出詢問）。bundle ID 用前綴比對：瀏覽器、Teams 常由 helper 程序開麥克風（例如 `com.google.Chrome.helper`）。
 - 只看已知的會議 app：Zoom `us.zoom.xos`、Teams `com.microsoft.teams2`／`com.microsoft.teams`、Webex `Cisco-Systems.Spark`／`com.cisco.webexmeetingsapp`、FaceTime `com.apple.FaceTime`、Slack `com.tinyspeck.slackmacgap`、LINE `jp.naver.line.mac`、Discord `com.hnc.Discord`；瀏覽器（Chrome、Safari、Edge、Arc、Firefox、Brave）當成「可能在開 Google Meet」。系統程序（例如 `com.apple.CoreSpeech` 的語音喚醒）和拾音自己不算。
 - 開始：某個會議 app 持續用麥克風 5 秒，拾音沒在錄，而且這個 app 這次的通話還沒提醒過 → 提醒「Zoom 正在開會，要開始錄音嗎？」，按鈕「開始錄音」「這次不用」「不要再提醒這個 app」（按鈕裡放 app 名稱時，名稱長的會被截掉）。
 - 結束：拾音正在錄，而錄音期間用過麥克風的會議 app 都停止用麥克風 10 秒 → 提醒「會議好像結束了，要停止錄音嗎？」，按鈕「停止並轉錄」「繼續錄」。
@@ -911,6 +911,8 @@ CREATE TABLE drafts (meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELE
   - 2026-12-16 GitHub #68：跳過去的位置還在正在播的同一句（再按一次同一個重點標記），原本因為「段落沒換」什麼都不做，那一句已經被捲出畫面時逐字稿不動。改成真的換了位置（`Player.seeks` 變了，不用時間差推測：主執行緒卡一下時差也會超過 1.5 秒，不能把使用者捲走的畫面拉回來）就算段落沒換也通知，看得到就不捲（拖時間軸時一直收到）。Windows 的 `TranscriptTab.Follow` 同樣（用時間差；Windows 沒有捲走就不跟，換段一律捲）。
   - 同一個 issue：「回到播放位置」原本只在換段時判斷，長的一句播完前捲走都不出現。改成看得到的段落變了時也判斷（`syncFollowPaused`：播放中、正在播的那一句不在畫面上、沒被說話者篩選或精簡版藏起來就出現，捲回來就收起），按播放時也判斷一次。自動捲過去後 0.6 秒內不算（動畫還在跑，要捲到的那一句還沒進畫面），動畫跑完補判一次；一列都不算看得到（比畫面高很多的長句佔滿畫面）時不判斷。可見性的回呼在排版途中，狀態等這一輪排版完才改（§25.4），而且只在值變了才設 `followPaused`。
 - 驗證（2026-12-14，2 小時、1,801 段的假會議，主視窗在桌面層，播放 30 秒）：逐字稿分頁 CPU 4.32 → 1.42 秒、主執行緒最長 70 → 30 ms、整份列表重算 9 → 0 次；紀錄分頁 CPU 3.25 → 0.39 秒、最長 47 → 22 ms。`livescroll` 捲走後不再跟（`metrics` 的 `playbackFollowScroll` 不增加）、按「回到播放位置」（`press`）、捲走後 `seek` 都恢復跟。
+
+- 錄音畫面控制列的按鈕（2026-12-21 取樣）：錄音中主執行緒四成時間在整個視窗重新排版，幾乎都在右邊按鈕的 `ViewThatFits`（三種擺法：字加圖示、只留「停止並轉錄」的字、只有圖示）。它沒選上的擺法每量一次就把裡面的按鈕整個重建一次，計時每秒一跳、即時逐字稿每次變，整個視窗重新排版、重算最小尺寸時都再量；主視窗關掉（視窗還在、看不到）時計時照樣觸發。外面包 `SizeMemo`（自己的 `Layout`，同 `InfoRowLayout` 的做法）：各種提議下的大小記在 cache，會改變按鈕大小的狀態（暫停的字、字幕的圖示）放在 key，key 或環境變了 SwiftUI 叫 `updateCache` 才重量；放的位置、大小照舊（截圖逐像素比對過中英文、1400／1180／1060／960 寬、暫停、字幕開關）。結果：錄音中（主視窗開著）排版的取樣 712 → 20、超過 20 ms 的卡頓 10 秒內 31 → 2 次；關著 328 → 9。剩下的是 AppKit 算視窗最小尺寸、更新約束時把按鈕放到位置（放的時候 `ViewThatFits` 還是要量），約主執行緒的 9%：不換掉 `ViewThatFits` 就省不掉，自己寫的 `Layout` 沒辦法只畫選上的那一個（另外兩個還會在輔助使用、鍵盤焦點裡），先不做。
 
 ### 21.13 匯入匯出在背景（R20.4）
 
