@@ -22,7 +22,8 @@ Mac 與 Windows 照同一份做，行為、文字、預設值都要一樣；平�
 
 - 全域快捷鍵，預設 Mac `⌃⌥Space`、Windows `Ctrl+Alt+Space`；設定裡可以改、可以清掉（清掉＝不用快捷鍵）。
 - **單獨一顆修飾鍵**（2026-12-21，Mac 已做，`Dictation/ModifierKeyTrigger.swift`）：可以只按右 ⌥ 或右 ⌘。只收右邊的，左邊的、⌃、⇧、fn 不收。Carbon 認不得單獨的修飾鍵，改用 NSEvent 監看（只看不攔），要輔助使用權限；沒允許時設定頁說明，允許後 2 秒內自動生效。按下 1 秒內又按別的鍵、別的修飾鍵或滑鼠，當成一般組合鍵取消（右 ⌥＋E、右 ⌘＋C）；更久是說話時不小心碰到，不取消；按著時按 Esc 不限時間都取消。存法「61:0:⌥」「54:0:⌘」。
-- Windows 沒有 Fn 鍵，也還不能只按一顆修飾鍵（例如右 Alt），是「修飾鍵＋一個鍵」。Windows 用低階鍵盤掛鉤（WH_KEYBOARD_LL）偵測按下與放開，Mac 用 Carbon 快捷鍵的按下、放開事件。
+- **Windows 的單獨一顆**（2026-12-22 已做，`Core/Suikou/ModifierTrigger.cs`）：可以只按**右 Alt 或右 Ctrl**（右 Shift 會切輸入法、Win 會開開始功能表，不收），存成 `RightAlt`、`RightCtrl`。規則同 Mac（1 秒內又按別的鍵、修飾鍵、滑鼠或滾輪就當組合鍵取消，Esc 不限時間）。不吞這顆鍵，右 Ctrl＋C 照常；右 Alt 另外送一個沒用的假鍵，前景程式才不會跳到選單列。德文、法文這類有 AltGr 的鍵盤，按右 Alt 時系統多送的假左 Ctrl 不算。滑鼠掛鉤只在按下後那 1 秒裝著。
+- Windows 沒有 Fn 鍵。Windows 用低階鍵盤掛鉤（WH_KEYBOARD_LL）偵測按下與放開，Mac 用 Carbon 快捷鍵的按下、放開事件。
 - 同一個鍵兩種用法，不用另外選模式：
   - **按住說話**：按下開始聽，放開結束。
   - **點一下**：按下到放開不到 0.35 秒 → 視為點一下，持續聽，直到再按一下才結束（雙手可以離開鍵盤）。
@@ -144,8 +145,8 @@ Mac 與 Windows 照同一份做，行為、文字、預設值都要一樣；平�
 設定新增一個分頁「語音輸入」（英文 Dictation），頁面代號 `dictation`，排在「錄音」（`recording`）的後面、同一組；圖示 SF Symbol `keyboard.fill`（Windows 用意思相近的 Fluent 圖示），底色用外殼配色的強調色。兩平台的頁面代號與分組要一致（Windows 有測試檢查）。內容由上而下：
 
 1. 開關「語音輸入」，下面一行小字「在任何 App 按快捷鍵說話，字會打在游標的位置」。預設關。
-2. 快捷鍵（錄製按鈕，同拾音其他快捷鍵的錄法），下面小字「按住說話、放開結束；點一下則持續聽，再按一下結束」。錄的時候不能用的按法一定要有提示，不能沒反應（2026-12-21，Mac 已做，Windows 還沒）：按著修飾鍵時按鈕即時顯示「⌥…」；單獨一個鍵提示要搭配 ⌃、⌥ 或 ⌘；只按右 ⌥、右 ⌘ 直接存成單獨一顆（§2）；只按其他修飾鍵提示要再加一個鍵，也說明可能是被系統或別的 App 用掉。錄到一半切去別的 App 就停止錄製，把原本的快捷鍵登記回來。
-3. 開關「AI 潤飾」，小字「刪贅字、補標點、照詞庫修正專有名詞」；不能用時不放灰掉的開關，改成說明原因加按鈕「設定整理工具」，按了跳到那一頁（2026-12-21，Mac 已做；Windows 還是灰掉的開關）。
+2. 快捷鍵（錄製按鈕，同拾音其他快捷鍵的錄法），下面小字「按住說話、放開結束；點一下則持續聽，再按一下結束」。錄的時候不能用的按法一定要有提示，不能沒反應（2026-12-21 Mac、12-22 Windows 已做；Windows 的鍵名是 Ctrl、Alt、Win，只加 Shift 也不收，會吃掉平常打的大寫字）：按著修飾鍵時按鈕即時顯示「⌥…」；單獨一個鍵提示要搭配 ⌃、⌥ 或 ⌘；只按右 ⌥、右 ⌘ 直接存成單獨一顆（§2）；只按其他修飾鍵提示要再加一個鍵，也說明可能是被系統或別的 App 用掉。錄到一半切去別的 App 就停止錄製，把原本的快捷鍵登記回來。
+3. 開關「AI 潤飾」，小字「刪贅字、補標點、照詞庫修正專有名詞」；不能用時不放灰掉的開關，改成說明原因加按鈕「設定整理工具」，按了跳到那一頁（2026-12-21 Mac、12-22 Windows 已做）。
 4. （Mac）輔助使用權限：已允許顯示綠色勾「已允許輔助使用」；沒允許顯示「需要輔助使用權限才能直接打字」＋按鈕「允許」。
 
 設定值名稱（兩平台同名，Mac UserDefaults、Windows settings.json 同一個鍵）：`dictationEnabled`（Bool，預設 false）、`dictationHotKey`（快捷鍵，字串，格式各平台照自己既有快捷鍵的存法）、`dictationPolish`（Bool；沒設過時照 §5 規則決定）。設定搜尋的關鍵字加：語音輸入、聽寫、打字、dictation、voice typing。
@@ -160,9 +161,10 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
 
 - `dictate start` / `dictate stop` / `dictate cancel`：等於按下、放開（或點一下）快捷鍵。
 - `dictatefile <wav 路徑>`：不用麥克風，把音檔當麥克風餵進去，跑完整流程（辨識→潤飾→輸出），輸出改成印出結果文字（加 `--paste` 才真的貼）。
-- `dictatekeys on|off`（Mac）：單獨的右 ⌥、右 ⌘ 只記下 down／up／chord，不開麥克風；用 `dictatestate` 的 `keyEvents` 看。
+- `dictatekeys on|off`：單獨的修飾鍵（Mac 右 ⌥、右 ⌘，Windows 右 Alt、右 Ctrl）只記下 down／up／chord，不開麥克風；用 `dictatestate` 的 `keyEvents` 看。
+- `dictatekeys press|release <虛擬鍵碼> [掃描碼]`、`dictatekeys wheel`（Windows）：把按鍵事件直接交給掛鉤的處理，遠端桌面斷線、送不進真的按鍵時也測得到。
 - `dictatestate`：印出目前狀態（idle／listening／finishing／polishing）、最後一次結果、是否有輔助使用權限。
-- `dictatelive <輸出.json>`（Mac）：開會即時逐字稿的每一句，系統辨識與台灣版各自的字、有沒有採用、花多久。搭配 `record-sim`；**先把測試版的 `llmProvider` 設成 `none`**，不然錄完會自動用這台找到的命令列工具整理，逐字稿會送出去。
+- `dictatelive <輸出.json>`：開會即時逐字稿的每一句，系統辨識與台灣版各自的字、有沒有採用、花多久。搭配 `record-sim`；**先把測試版的 `llmProvider` 設成 `none`**，不然錄完會自動用這台找到的命令列工具整理，逐字稿會送出去。
 - `dictatemodel <模型資料夾>|system|off|import <zip 或資料夾>|remove`（Mac）：台灣版辨識改用指定資料夾、強制系統辨識、照設定；import／remove 走設定頁同一條流程。`dictatefile` 的輸出多 `system`（系統辨識原文）與 `taiwanMs`。用指令匯入 iCloud 裡的檔案時 macOS 會跳「要取用 iCloud 雲碟」的詢問（從設定頁選檔不會）。Windows 同一組指令，多 `check`（按「檢查更新」）與 `catalog <網址>|off`；`dictatefile` 的輸出多 `taiwan`（還沒搬標點的字）、`taiwanWaitMs`，加 `--nowait` 馬上回來、結果只寫進輸出檔（用來測說話途中換模型）；`dictatestate` 多一塊 `taiwanModel`（只說有沒有設網址，不印出來）。
 
 驗收清單：

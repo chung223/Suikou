@@ -44,7 +44,7 @@ public sealed partial class SettingsWindow
     }
 
     string DictationSignature(DictationService service) =>
-        string.Join("|", service.Enabled, service.Ready, service.ModelState, service.HotKey, service.PolishSetting, service.PolishUnavailable, capturingHotKey,
+        string.Join("|", service.Enabled, service.Ready, service.ModelState, service.HotKey, service.PolishSetting, service.PolishUnavailable,
             service.Taiwan?.Enabled, service.Taiwan?.Installed, service.Taiwan?.Current, service.Taiwan?.UpToDate, service.Taiwan?.HasCatalog, service.TaiwanFailed);
 
     /// <summary>台灣版辨識模型（§4，同 Mac）：開關、說明，下面一列是裝了哪一版、下載／匯入／檢查更新／移除</summary>
@@ -150,32 +150,25 @@ public sealed partial class SettingsWindow
         }
 
         // 2. 快捷鍵：按「錄製」後按下新的組合；Esc 取消
-        var current = service.HotKey?.ToString() ?? L.T("沒有快捷鍵");
-        var record = Ui.Button(capturingHotKey ? L.T("請按下新的快捷鍵…") : current, () =>
-        {
-            if (capturingHotKey) return;
-            capturingHotKey = true;
-            Show();
-            dictation.Hook.Capture(Captured);
-        });
-        record.MinWidth = 160;
-        var clear = Ui.Button(L.T("清除"), () => S.Set(DictationHotKey.SettingKey, ""));
-        clear.IsEnabled = service.HotKey is not null && !capturingHotKey;
-        var reset = Ui.Button(L.T("恢復預設"), () => S.Set(DictationHotKey.SettingKey, (string?)null));
-        reset.IsEnabled = S.String(DictationHotKey.SettingKey) is not null && !capturingHotKey;
-        column.Children.Add(Ui.Bar(Ui.Text(MeetingLanguages.Ui("快捷鍵", "Shortcut"), 14), null, Ui.Row(8, record, clear, reset)));
-        column.Children.Add(Note(L.T("按住說話、放開結束；點一下則持續聽，再按一下結束。聽的時候按 Esc 取消。")));
+        AddHotKey(column, dictation);
 
         // 台灣版辨識模型（§4）：同 Mac 放在快捷鍵和潤飾中間
         if (service.Taiwan is { } taiwan)
             foreach (var element in TaiwanModel(service, taiwan)) column.Children.Add(element);
 
-        // 3. AI 潤飾：不能用時灰掉並說原因（§5）
+        // 3. AI 潤飾：不能用時不放灰掉的開關（點了沒反應，看不出要去哪裡設定），改成說明原因加按鈕帶過去（§8，同 Mac）
         var unavailable = service.PolishUnavailable;
-        var polish = Ui.Toggle(L.T("AI 潤飾"), unavailable is null && service.PolishSetting, on => S.Set(DictationService.PolishKey, on));
-        polish.IsEnabled = unavailable is null;
-        column.Children.Add(polish);
-        column.Children.Add(Note(unavailable ?? L.T("刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。")));
+        if (unavailable is not null)
+        {
+            var row = Ui.Bar(null, Ui.Column(4, Ui.Text(L.T("AI 潤飾"), 14), Note(unavailable)), Ui.Button(L.T("設定整理工具"), () => Open(SettingsPages.Provider)), 14);
+            row.Margin = new Thickness(-14, 0, 0, 0);   // 左欄是空的：抵掉它後面的間隔，跟其他列對齊
+            column.Children.Add(row);
+        }
+        else
+        {
+            column.Children.Add(Ui.Toggle(L.T("AI 潤飾"), service.PolishSetting, on => S.Set(DictationService.PolishKey, on)));
+            column.Children.Add(Note(L.T("刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。")));
+        }
 
         // 4. 選一段字用說的改（命令列工具也可以）、看程式調語氣（要 API 金鑰）：不能用時灰掉並說原因；照詞彙表修詞在本機做（§5，同 Mac 的順序與文字）
         var editUnavailable = service.EditUnavailable;
@@ -186,7 +179,8 @@ public sealed partial class SettingsWindow
         var appTone = Ui.Toggle(L.T("看 App 調整語氣"), unavailable is null && service.AppToneEnabled, on => S.Set(DictationService.AppToneKey, on));
         appTone.IsEnabled = unavailable is null;
         column.Children.Add(appTone);
-        column.Children.Add(Note(L.T("潤飾時，在 LINE、Slack 這類聊天 App 保持口語，在郵件寫得正式，在文件用書面語，在終端機和寫程式的 App 保留原樣。")));
+        column.Children.Add(Note(unavailable is not null ? MeetingLanguages.Ui("要先能用上面的「AI 潤飾」。", "Needs AI polish above.")
+            : L.T("潤飾時，在 LINE、Slack 這類聊天 App 保持口語，在郵件寫得正式，在文件用書面語，在終端機和寫程式的 App 保留原樣。")));
         column.Children.Add(Ui.Toggle(L.T("照詞彙表修正專有名詞和英文詞"), service.FixTerms, on => S.Set(DictationService.FixTermsKey, on)));
         column.Children.Add(Note(L.T("聽成同音字的詞照「詞彙」頁改回來（例如四件會改成四健會），英文詞改回常見寫法（comit 改成 commit、line 改成 LINE）。在這台電腦上做，不用 AI。")));
 
@@ -195,25 +189,83 @@ public sealed partial class SettingsWindow
         column.Children.Add(Note(L.F("打出去的字留 %@ 天，可以搜尋、再複製。只存在這台電腦。", DictationHistory.KeepDays)));
         column.Children.Add(Ui.Row(8, Ui.Button(L.T("打開紀錄"), dictation.ShowHistory)));
         return column;
+    }
 
-        // 掛鉤的執行緒池送來：排回 UI 執行緒
-        void Captured(int vk, DictationHotKey.Modifiers mods) => host.Post(() =>
+    /// <summary>快捷鍵那一列與錄製（§8 第 2 點，同 Mac）：按著修飾鍵時按鈕即時顯示「Alt…」，不能用的按法在下面說明，不能沒反應</summary>
+    void AddHotKey(StackPanel column, DictationHost dictation)
+    {
+        var service = dictation.Service;
+        var shown = service.HotKey?.Display ?? L.T("沒有快捷鍵");
+        var hint = Ui.Text("", 12);
+        hint.Visibility = Visibility.Collapsed;
+        Button record = null!, clear = null!, reset = null!;
+        record = Ui.Button(shown, () =>
         {
-            if (vk == 0x1B)
-            {
-                capturingHotKey = false;
-                Show();
-                return;
-            }
-            // 要「修飾鍵＋一個鍵」（§2）；只按一個鍵時繼續等
-            if (mods == DictationHotKey.Modifiers.None)
-            {
-                dictation.Hook.Capture(Captured);
-                return;
-            }
-            capturingHotKey = false;
-            S.Set(DictationHotKey.SettingKey, new DictationHotKey(mods, vk).ToString());
-            Show();
+            if (capturingHotKey) return;
+            capturingHotKey = true;
+            clear.IsEnabled = reset.IsEnabled = false;
+            record.Content = L.T("請按下新的快捷鍵…");
+            Hint(HotKeyHints.Start, problem: false);
+            dictation.Hook.Capture(got => host.Post(() => Got(got)));
         });
+        record.MinWidth = 160;
+        clear = Ui.Button(L.T("清除"), () => S.Set(DictationHotKey.SettingKey, ""));
+        reset = Ui.Button(L.T("恢復預設"), () => S.Set(DictationHotKey.SettingKey, (string?)null));
+        Buttons();
+        // 錄到一半切去別的程式、換到別頁：停止錄製，不然原本的快捷鍵一直是放掉的，按了沒反應
+        void Left(object sender, WindowActivatedEventArgs e) { if (e.WindowActivationState == WindowActivationState.Deactivated) Stop(); }
+        record.Loaded += (_, _) => Activated += Left;
+        record.Unloaded += (_, _) =>
+        {
+            Activated -= Left;
+            Stop();
+        };
+        column.Children.Add(Ui.Bar(Ui.Text(MeetingLanguages.Ui("快捷鍵", "Shortcut"), 14), null, Ui.Row(8, record, clear, reset)));
+        column.Children.Add(hint);
+        column.Children.Add(Note(L.T("按住說話、放開結束；點一下則持續聽，再按一下結束。聽的時候按 Esc 取消。")));
+
+        void Buttons()
+        {
+            clear.IsEnabled = service.HotKey is not null;
+            reset.IsEnabled = S.String(DictationHotKey.SettingKey) is not null;
+        }
+
+        void Hint(string text, bool problem)
+        {
+            hint.Text = text;
+            hint.Foreground = problem ? Ui.Danger : Ui.Secondary;
+            hint.Visibility = Visibility.Visible;
+        }
+
+        void Stop()
+        {
+            if (!capturingHotKey) return;
+            capturingHotKey = false;
+            dictation.Hook.Capture(null);
+            record.Content = shown;
+            hint.Visibility = Visibility.Collapsed;
+            Buttons();
+        }
+
+        void Save(DictationHotKey key)
+        {
+            Stop();
+            S.Set(DictationHotKey.SettingKey, key.ToString());
+            Show();
+        }
+
+        void Got(DictationKeyboardHook.Captured got)
+        {
+            if (!capturingHotKey) return;
+            if (got.Held is { } held)
+            {
+                record.Content = held.Length == 0 ? L.T("請按下新的快捷鍵…") : held + "…";
+                if (got.Released is { Solo: { } solo }) Save(solo);
+                else if (got.Released is { } released) Hint(HotKeyHints.ModifierOnly(released.Label), problem: true);
+            }
+            else if (got.Key == 0x1B) Stop();
+            else if (DictationHotKey.Usable(got.Mods)) Save(new DictationHotKey(got.Mods, got.Key));
+            else Hint(HotKeyHints.NeedsModifier(got.Key), problem: true);
+        }
     }
 }

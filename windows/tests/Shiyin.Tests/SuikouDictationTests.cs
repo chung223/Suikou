@@ -82,12 +82,15 @@ public sealed class SuikouDictationTests
     [InlineData("Win+Alt+D", "Alt+Win+D")]
     [InlineData("Ctrl+Alt+;", "Ctrl+Alt+;")]
     [InlineData("Ctrl+Num5", "Ctrl+Num5")]
+    [InlineData("RightAlt", "RightAlt")]     // 單獨一顆修飾鍵（§2）
+    [InlineData("rightctrl", "RightCtrl")]
     public void HotKeyRoundTrips(string text, string normalized) => Assert.Equal(normalized, DictationHotKey.Parse(text)?.ToString());
 
     [Theory]
     [InlineData("Space")]          // 沒有修飾鍵
     [InlineData("Ctrl+Alt")]       // 只有修飾鍵
     [InlineData("Ctrl+Alt+Shift")]
+    [InlineData("Ctrl+RightAlt")]
     [InlineData("Hyper+Space")]
     [InlineData("Ctrl+NoSuchKey")]
     [InlineData("")]

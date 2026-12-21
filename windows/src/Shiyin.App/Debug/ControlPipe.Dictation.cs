@@ -101,7 +101,7 @@ public static partial class ControlPipe
                 return (JsonNode)new JsonObject { ["exe"] = app?.Exe, ["name"] = app?.Name, ["selection"] = probe.Selection() };
             }));
         }
-        if (args.FirstOrDefault() is not ("dictate" or "dictatefile" or "dictatestate" or "dictateset" or "dictateterms" or "dictatellm" or "dictatemodel" or "dictatelive")) return null;
+        if (args.FirstOrDefault() is not ("dictate" or "dictatefile" or "dictatestate" or "dictateset" or "dictateterms" or "dictatellm" or "dictatemodel" or "dictatelive" or "dictatekeys")) return null;
         if (DictationHost.Current is not { } dictation) return new JsonObject { ["error"] = "dictation not started" };
         var service = dictation.Service;
         switch (args[0])
@@ -194,6 +194,15 @@ public static partial class ControlPipe
                     };
                 }
                 return Ok;
+            // dictatekeys press|release <虛擬鍵碼> [掃描碼]、wheel：把按鍵事件直接交給掛鉤處理（遠端桌面斷線時用），回傳有沒有吞掉
+            case "dictatekeys" when args is [_, "press" or "release", ..] && args.Length > 2:
+                return new JsonObject { ["swallowed"] = dictation.Hook.Feed(int.Parse(args[2], CultureInfo.InvariantCulture), args[1] == "press",
+                    args.Length > 3 ? uint.Parse(args[3], CultureInfo.InvariantCulture) : 0) };
+            case "dictatekeys" when args is [_, "wheel"]: dictation.Hook.FeedWheel(); return Ok;
+            // dictatekeys on|off：單獨的右 Alt、右 Ctrl 只記下 down／up／chord（看 dictatestate 的 keyEvents），不開麥克風，同 Mac
+            case "dictatekeys" when args.Length > 1:
+                dictation.Hook.DebugEvents = args[1] == "on" ? [] : null;
+                return Ok;
             // dictatelive [輸出.json|clear]：開會即時逐字稿的每一句，原本的字、台灣版的字、有沒有採用、花多久（同 Mac；搭配 record-sim）
             case "dictatelive":
             {
@@ -231,6 +240,13 @@ public static partial class ControlPipe
         };
     }
 
+    static JsonArray KeyEvents(List<string>? log)
+    {
+        var events = new JsonArray();
+        if (log is not null) lock (log) foreach (var e in log) events.Add(e);
+        return events;
+    }
+
     static JsonObject DictationState(DictationHost dictation)
     {
         var service = dictation.Service;
@@ -246,6 +262,7 @@ public static partial class ControlPipe
             ["enabled"] = service.Enabled,
             ["hotKey"] = service.HotKey?.ToString(),
             ["hotKeyRegistered"] = dictation.Hook.Installed,
+            ["keyEvents"] = KeyEvents(dictation.Hook.DebugEvents),
             ["polish"] = service.PolishEnabled,
             ["polishSetting"] = service.PolishSetting,
             ["polishUnavailable"] = service.PolishUnavailable,
