@@ -81,7 +81,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .transcription:
             [String(localized: "正式轉錄"), String(localized: "轉錄時辨識說話者"), String(localized: "說話者辨識的模型"),
              String(localized: "轉錄前消除喇叭的回音"),
-             String(localized: "錄音中顯示即時逐字稿"), String(localized: "預設會議語言"), String(localized: "中文的字"),
+             String(localized: "錄音中顯示即時逐字稿"), MeetingLanguage.ui(zh: "即時逐字稿用台灣版辨識模型", en: "Use the Taiwan speech model for live transcripts"),
+             String(localized: "預設會議語言"), String(localized: "中文的字"),
              String(localized: "自動偵測會議語言"), String(localized: "翻譯"), String(localized: "顯示方式"), "Breeze", "Qwen", "Whisper", "Nemotron"]
         case .models:
             [String(localized: "模型"), String(localized: "儲存空間"), String(localized: "資料位置"),

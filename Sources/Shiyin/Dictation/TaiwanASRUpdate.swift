@@ -28,7 +28,12 @@ extension TaiwanASRModel {
         return url
     }
 
-    /// App 開著時每小時看一次要不要檢查（語音輸入打開時呼叫，重複呼叫沒關係）
+    /// 語音輸入或開會的即時逐字稿有在用台灣版
+    static var inUse: Bool {
+        (DictationSettings.enabled && DictationSettings.taiwanModel) || (AppSettings.liveTranscription && TaiwanLive.enabled)
+    }
+
+    /// App 開著時每小時看一次要不要檢查（App 打開時呼叫，重複呼叫沒關係）
     func startAutoUpdate() {
         guard autoTask == nil else { return }
         autoTask = Task { [weak self] in
@@ -40,7 +45,7 @@ extension TaiwanASRModel {
     }
 
     private func checkIfDue() {
-        guard Self.catalogURL != nil, info != nil, DictationSettings.enabled, DictationSettings.taiwanModel, !isBusy else { return }
+        guard Self.catalogURL != nil, info != nil, Self.inUse, !isBusy else { return }
         let last = UserDefaults.standard.double(forKey: Self.lastCheckKey)
         guard Date().timeIntervalSince1970 - last >= Self.checkInterval else { return }
         checkForUpdate(manual: false)

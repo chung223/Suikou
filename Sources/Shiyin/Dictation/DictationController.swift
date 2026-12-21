@@ -120,6 +120,7 @@ final class DictationController {
         DictationHotKey.shared.onEscape = { [weak self] in self?.cancel() }
         DictationPanel.shared.install(self)
         applySettings()
+        TaiwanASRModel.shared.startAutoUpdate()   // 語音輸入沒開，開會的即時逐字稿也可能在用
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { DictationController.shared.applySettingsIfChanged() }
         }
@@ -142,7 +143,6 @@ final class DictationController {
             DictationHotKey.shared.register(shortcut)
             let language = AppSettings.defaultMeetingLanguage
             Task { try? await LiveTranscriber.ensureAssets(language) }
-            TaiwanASRModel.shared.startAutoUpdate()
             warmTables()
         } else {
             DictationHotKey.shared.register(nil)

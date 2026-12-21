@@ -64,12 +64,15 @@ final class TaiwanASRModel {
     #endif
 
     /// 這次語音輸入要用的模型資料夾；nil＝用系統辨識
-    static var activeDirectory: URL? {
+    static var activeDirectory: URL? { directory(when: DictationSettings.taiwanModel) }
+
+    /// 開關打開、而且裝了模型才有
+    static func directory(when on: Bool) -> URL? {
         #if DEBUG
         if debugForceSystem { return nil }
         if let debugDirectory { return debugDirectory }
         #endif
-        guard DictationSettings.taiwanModel, shared.info != nil else { return nil }
+        guard on, shared.info != nil else { return nil }
         return installedDirectory
     }
 

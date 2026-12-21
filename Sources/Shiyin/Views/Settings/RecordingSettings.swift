@@ -44,6 +44,7 @@ struct RecordingSettings: View {
     @AppStorage(AppSettings.recordSourceKey) private var source = "mic"
     @AppStorage(AppSettings.inputDeviceKey) private var device = ""
     @AppStorage(AppSettings.liveTranscriptionKey) private var live = true
+    @AppStorage(TaiwanLive.key) private var liveTaiwan = true
     @AppStorage(AppSettings.liveTranslationKey) private var translating = false
     @AppStorage(AppSettings.translationDisplayKey) private var translationDisplay: TranslationDisplay = .translationFirst
     @AppStorage(AppSettings.autoDetectLanguageKey) private var autoDetect = true
@@ -205,6 +206,13 @@ struct RecordingSettings: View {
             Text("錄「麥克風＋電腦聲音」時，用喇叭開會的話麥克風也會收到對方的聲音。轉錄前先拿電腦聲音把這些回音扣掉，對方說的話比較不會聽錯；戴耳機、沒有回音時不會改動。錄音檔保留原本的聲音。")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle("錄音中顯示即時逐字稿", isOn: $live)
+            // 台灣版辨識模型（docs/dictation.md §4）：有裝才顯示，安裝在「語音輸入」頁
+            if live, TaiwanASRModel.shared.info != nil {
+                Toggle(MeetingLanguage.ui(zh: "即時逐字稿用台灣版辨識模型", en: "Use the Taiwan speech model for live transcripts"), isOn: $liveTaiwan)
+                Text(MeetingLanguage.ui(zh: "中文會議才用。一句講完後換上台灣版聽到的字，正在講的那句先顯示系統辨識的字。錄完的正式逐字稿照上面選的轉錄。",
+                                        en: "For Mandarin meetings. Each sentence is replaced with the Taiwan model's text once it's finished; the sentence being spoken still shows the system recognizer's. The final transcript uses the engine chosen above."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
         }
         Section("語言") {
             // 會議語言（R12.4、design §16.3）

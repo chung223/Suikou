@@ -10,6 +10,7 @@ import AppKit
 /// - dictatellm <記錄.json> <回覆>|off：假 AI（潤飾、改寫都用它）：把送出去的提示詞寫進記錄，回固定的字
 /// - dictatemodel <模型資料夾>|system|off：驗證用，台灣版辨識改用這個資料夾（system＝強制系統辨識；off＝照設定）
 /// - dictatemodel import <zip 或資料夾>｜remove｜check｜catalog <網址>|off：匯入、移除、檢查更新同設定頁；catalog 設這台的清單網址
+/// - dictatelive <輸出.json>：開會即時逐字稿的每一句，系統辨識與台灣版各自的字、有沒有採用、花多久；寫完清掉
 /// - dictatefile 的輸出另有計時（毫秒）：finishMs 放開到系統辨識收尾、taiwanMs 台灣版辨識本身、taiwanWaitMs 收尾後還等台灣版多久、
 ///   taiwanEarly 是否用了放開時提早算的那份、deliverMs 放開到交出結果、recordMs 記進紀錄；--paste 時在 timing 裡，另有 insertMs 貼上
 /// - dictatefile 另可加 select=<選取的文字>（當成有選字，走改寫）、app=<bundle id>（當成前景 App，依 App 調語氣）
@@ -89,6 +90,10 @@ enum DictationDebug {
                 else { UserDefaults.standard.set(args[2], forKey: TaiwanASRModel.catalogKey) }
             default: TaiwanASRModel.debugDirectory = URL(fileURLWithPath: args[1]); TaiwanASRModel.debugForceSystem = false
             }
+        case "dictatelive":
+            guard args.count > 1 else { return }
+            write(["lines": TaiwanLive.debugLines], to: args[1])
+            TaiwanLive.debugLines = []
         case "dictateterms":
             guard args.count > 1 else { return }
             DictationPolisher.debugTerms = args[1] == "off" ? [] : args[1].split(separator: ",").map(String.init)

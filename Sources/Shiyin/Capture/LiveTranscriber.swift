@@ -8,6 +8,9 @@ final class LiveTranscriber {
     let language: MeetingLanguage
     var onVolatile: ((String) -> Void)?
     var onFinal: ((Double, Double, String) -> Void)?
+    /// 定稿的一句再辨識一次（隨口的台灣版模型，TaiwanLive）：給那一段聲音和系統辨識的字，回傳要換上的字；nil＝照系統的。
+    /// start() 之前設；切成幾行的模式（splitLines）不用
+    var refine: (@Sendable ([Float], String) async -> String?)?
 
     private var analyzer: SpeechAnalyzer?
     private var resultsTask: Task<Void, Never>?
@@ -30,12 +33,20 @@ final class LiveTranscriber {
         /// 送進去的聲音的音量，時間跟定稿結果的 audioTimeRange 同一個起點（切行時找停頓用）
         private var loudness = Segmenting.Loudness()
         private var tracksLoudness = false
+        /// 最近的聲音（再辨識一次用），時間起點同上；太久沒有定稿（沒人說話）只留最後 110～130 秒
+        private var recent: [Float] = []
+        private var recentStart = 0
+        private var keepsRecent = false
+        private static let recentLimit = 130 * Int(CaptureFormat.sampleRate)
+        private static let recentKept = 110 * Int(CaptureFormat.sampleRate)
 
-        func configure(builder: AsyncStream<AnalyzerInput>.Continuation, format: AVAudioFormat, tracksLoudness: Bool = false) {
+        func configure(builder: AsyncStream<AnalyzerInput>.Continuation, format: AVAudioFormat, tracksLoudness: Bool = false,
+                       keepsRecent: Bool = false) {
             lock.withLock {
                 self.builder = builder
                 self.format = format
                 self.tracksLoudness = tracksLoudness
+                self.keepsRecent = keepsRecent
                 converter = format == CaptureFormat.mono ? nil : AVAudioConverter(from: CaptureFormat.mono, to: format)
             }
         }
@@ -45,7 +56,11 @@ final class LiveTranscriber {
                 guard let builder, let format, !samples.isEmpty,
                       let input = AVAudioPCMBuffer(pcmFormat: CaptureFormat.mono, frameCapacity: AVAudioFrameCount(samples.count))
                 else { return }
-                if tracksLoudness { loudness.append(samples) }
+                if tracksLoudness || keepsRecent { loudness.append(samples) }
+                if keepsRecent {
+                    recent.append(contentsOf: samples)
+                    if recent.count > Self.recentLimit { dropRecent(recent.count - Self.recentKept) }
+                }
                 input.frameLength = AVAudioFrameCount(samples.count)
                 samples.withUnsafeBufferPointer { input.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
                 guard let converter else {
@@ -73,6 +88,31 @@ final class LiveTranscriber {
             }
         }
 
+        private func dropRecent(_ count: Int) {
+            recent.removeFirst(count)
+            recentStart += count
+        }
+
+        /// 拿一句話的聲音（start～end 是系統辨識聽到字的時間，秒），拿過的就不留了。
+        /// 從上一句的結尾接著拿，系統辨識漏聽的開頭才不會一起漏掉；結尾切在附近最安靜的地方，不切到字。
+        /// 前面太久沒人說話（超過 maxClip）就只從第一個字前一點開始
+        func takeRecent(start: Double, end: Double) -> [Float] {
+            lock.withLock {
+                let cut = loudness.quietest(from: end - 0.1, to: end + 0.4) ?? end
+                let upper = min(max(Int(cut * CaptureFormat.sampleRate) - recentStart, 0), recent.count)
+                var lower = 0
+                if Double(upper) > Self.maxClip * CaptureFormat.sampleRate {
+                    lower = min(max(Int((start - 0.5) * CaptureFormat.sampleRate) - recentStart, 0), upper)
+                }
+                let clip = Array(recent[lower..<upper])
+                dropRecent(upper)
+                return clip
+            }
+        }
+
+        /// 一句最多接著拿多長（秒）；超過多半是中間有一大段沒人說話
+        private static let maxClip = 30.0
+
         func splitLong(_ segments: [TranscribedSegment]) -> [TranscribedSegment] {
             lock.withLock { Segmenting.splitLong(segments, loudness: loudness) }
         }
@@ -99,7 +139,8 @@ final class LiveTranscriber {
         }
         let (stream, builder) = AsyncStream<AnalyzerInput>.makeStream()
         let split = Self.splitLines
-        feeder.configure(builder: builder, format: format, tracksLoudness: split)
+        let refine = split ? nil : refine
+        feeder.configure(builder: builder, format: format, tracksLoudness: split, keepsRecent: refine != nil)
         try await analyzer.start(inputSequence: stream)
         self.analyzer = analyzer
         let feeder = feeder
@@ -116,7 +157,13 @@ final class LiveTranscriber {
                         if !lines.isEmpty {
                             for line in lines { self?.onFinal?(line.start, line.end, line.text) }
                         } else if !text.isEmpty {
-                            self?.onFinal?(result.range.start.seconds, result.range.end.seconds, text)
+                            // 換好字才送出：這段時間暫定的字還在畫面上，不會閃一下空白；一次處理一句，順序不會亂
+                            var better: String?
+                            if let refine {
+                                let range = Self.spoken(result.text) ?? (result.range.start.seconds, result.range.end.seconds)
+                                better = await refine(feeder.takeRecent(start: range.0, end: range.1), text)
+                            }
+                            self?.onFinal?(result.range.start.seconds, result.range.end.seconds, better ?? text)
                         }
                         self?.onVolatile?("")
                         self?.finalizing = nil
@@ -129,6 +176,13 @@ final class LiveTranscriber {
                 log.error("live transcription ended: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// 真的有字的時間範圍（定稿結果的範圍會把前面沒人說話的部分也算進去）
+    nonisolated static func spoken(_ text: AttributedString) -> (Double, Double)? {
+        let ranges = text.runs.compactMap(\.audioTimeRange)
+        guard let start = ranges.map(\.start.seconds).min(), let end = ranges.map(\.end.seconds).max(), end > start else { return nil }
+        return (start, end)
     }
 
     /// 請辨識先定稿到哪裡（秒）；定稿的結果回來之前不再請

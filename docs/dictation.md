@@ -49,7 +49,12 @@ Mac 與 Windows 照同一份做，行為、文字、預設值都要一樣；平�
 - **台灣版辨識模型**（tw-asr：使用者自己微調的 SenseVoiceSmall）。Mac 2026-12-20 已接（`Dictation/TaiwanASR.swift`、`TaiwanASRModel.swift`、`PunctuationTransfer.swift`）；Windows 的 SenseVoice 換 sherpa-onnx 格式的模型檔即可（tw-asr 有電腦版 zip）。
   - **Mac 做法**：聽的時候照舊用系統辨識（小膠囊即時出字），同時把整段錄音留著（最多 5 分鐘）；放開後整段送台灣版（CoreML 8 位元，前處理與 encoder 都跑 CPU，語言固定中文、`woitn` 不加標點），轉台灣繁體、套語言用字修正，再把**系統辨識的標點搬過來**（兩份拆成「漢字／英文詞／數字」單位用編輯距離對齊，系統在哪個單位後面加標點，台灣版就在對到的單位後面加；句尾標點一律放最後）。之後照常做詞彙表修正、潤飾。台灣版失敗、辨識出空的、錄音短於 0.3 秒或長於 100 秒（encoder 上限約 108 秒）就照用系統辨識。按下快捷鍵就先載入模型，放開時多半已經好了。
   - **為什麼不用模型自己的標點**：tw-asr 第三輪開 `withitn` 時英文詞命中 91%→67%（新考卷 100 句），所以鎖 `woitn`。
-  - **只用在語音輸入**：第三輪在遠場會議錄音漏約四成字（tw-asr 交接 12-20），會議轉錄不換。
+  - **正式轉錄不用它**：錄完照舊用設定選的引擎（預設 Breeze）。
+  - **開會的即時逐字稿**（Mac，2026-12-21，`TaiwanLive.swift`）：中文會議、有裝模型、開關打開（鍵 `liveTaiwanModel`，沒設過＝開；在「轉錄」頁，有裝模型才顯示）時，斷句、時間、標點照舊靠系統辨識，一句定稿就把那段聲音送台灣版，字換掉、標點搬過來、照詞彙表修正（跟著語音輸入那頁的開關）。正在講的那句仍是系統辨識的字。
+    - **拿哪段聲音**：從上一句的結尾接著拿，不是只拿系統辨識聽到字的那段（它漏聽開頭時，會一起漏掉）；結尾切在 -0.1～+0.4 秒內最安靜的地方。前面超過 30 秒沒人說話，就從第一個字前 0.5 秒開始。聲音最多留 130 秒。
+    - **什麼時候留系統的字**：台灣版辨識出空的、失敗，或字數比系統少四成以上（差兩個字以內不算）。
+    - 模型在開始錄音時載入；停止後，語音輸入沒在用台灣版就放掉。語音輸入或即時逐字稿任一個有在用，模型就自動更新。
+    - **實測（48 句開會片段接成四段模擬錄音，共 450 秒，答案是 Breeze 的轉寫、不是人工聽打）**：錯字率 系統 33.5%、換字後 32.0%；輸出字數比 0.90、0.93；每句多花約 0.09 秒（中位數，載入後第一句 1.3 秒）。第一版只拿系統聽到字的那段是 33.9%，沒有變好，所以改成接著拿；切法是看這 48 句改的，數字偏樂觀。
   - **模型怎麼來**：模型還不公開發佈（訓練資料授權沒查完），隨口原始碼與安裝檔都公開，**原始碼不寫下載網址**。
     - **自動更新**（2026-12-21）：tw-asr 發佈的模型清單（`asr-models.plist`，Yoin 讀同一份）網址存在這台的設定 `dictationTaiwanCatalog`（只在本機，除錯指令 `dictatemodel catalog <網址>|off`；正式版用 `defaults write men.chung.suikou dictationTaiwanCatalog <網址>`）。設了就在設定頁顯示「下載」（還沒裝）或「檢查更新」。語音輸入與「用台灣版辨識模型」都開著時，App 開著每 12 小時看一次清單；`latest` 那版的檔跟目前裝的不同才下載。跟目前這份 sha256 一樣的檔直接複製（新版多半只換權重），其他的從 `blobs/<sha256>.bin` 下載（大檔分塊），每塊、每個檔核對大小與 sha256；已核對好的檔留在 `download-<id>`，中斷下次接著抓。補上 `manifest.sha256`、`ready.json` 後走跟匯入同一條（逐檔核對、試載入、成功才換掉舊的）。清單檢查規則同 Yoin（格式 1、家族 sensevoice-small、guardRevision ≥ 2、路徑不能跳出資料夾、大小加總對、必要的檔都在），不合理整份不用。自動檢查連不上就安靜等下次；按「檢查更新」失敗會顯示原因。實測：整份 240 MB 下載加核對、試載入約 7 秒（這台的網路）。沒有退回上一版（tw-asr 發佈前已過關卡；要退就先移除再匯入舊的 zip）。
     - **Windows 的自動更新**（清單 2026-12-21 已發佈，Windows 還沒做）：tw-asr 另發一份電腦版清單 `asr-models-desktop.plist`，跟手機版放在同一個資料夾、共用 `blobs/`，格式一樣（format 1、latest、models），差別：family `sensevoice-sherpa-onnx`、檔案只有 `model.int8.onnx`（大檔分塊）＋`tokens.txt`、guardRevision 在這份是「鎖了 woitn」（=1，發佈腳本上傳前檢查中繼資料 with_itn＝without_itn）。同一個 id（例如 tw-r3）指同一輪，tw-asr 每一輪兩份都會發。Windows 的 `dictationTaiwanCatalog` 存電腦版清單的網址（一樣只存在本機）；必要的檔改成這兩個，其他規則（路徑、sha256、大小加總、核對、試載入才換）照 Mac。
@@ -151,6 +156,7 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
 - `dictatefile <wav 路徑>`：不用麥克風，把音檔當麥克風餵進去，跑完整流程（辨識→潤飾→輸出），輸出改成印出結果文字（加 `--paste` 才真的貼）。
 - `dictatekeys on|off`（Mac）：單獨的右 ⌥、右 ⌘ 只記下 down／up／chord，不開麥克風；用 `dictatestate` 的 `keyEvents` 看。
 - `dictatestate`：印出目前狀態（idle／listening／finishing／polishing）、最後一次結果、是否有輔助使用權限。
+- `dictatelive <輸出.json>`（Mac）：開會即時逐字稿的每一句，系統辨識與台灣版各自的字、有沒有採用、花多久。搭配 `record-sim`；**先把測試版的 `llmProvider` 設成 `none`**，不然錄完會自動用這台找到的命令列工具整理，逐字稿會送出去。
 - `dictatemodel <模型資料夾>|system|off|import <zip 或資料夾>|remove`（Mac）：台灣版辨識改用指定資料夾、強制系統辨識、照設定；import／remove 走設定頁同一條流程。`dictatefile` 的輸出多 `system`（系統辨識原文）與 `taiwanMs`。用指令匯入 iCloud 裡的檔案時 macOS 會跳「要取用 iCloud 雲碟」的詢問（從設定頁選檔不會）。
 
 驗收清單：

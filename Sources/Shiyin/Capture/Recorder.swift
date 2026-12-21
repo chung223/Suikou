@@ -501,6 +501,7 @@ final class Recorder {
         let live = live
         Task {
             await live?.finish()
+            if !self.isRecording { TaiwanLive.release() }
             self.onLiveFinished?(meetingId, duration)
         }
         cleanup()
@@ -619,6 +620,7 @@ final class Recorder {
 
     private func startLive(writer: RecordingWriter, meetingId: Int64, restarted: Bool = false) {
         let live = LiveTranscriber(language: language)
+        live.refine = TaiwanLive.refiner(for: language)
         self.live = live
         liveStatus = String(localized: "正在準備即時逐字稿…")
         liveActive = false

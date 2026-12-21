@@ -86,12 +86,12 @@ struct DictationSettingsView: View {
                 Toggle(isOn: Binding(get: { taiwan && taiwanModel.info != nil }, set: { taiwan = $0 })) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(MeetingLanguage.ui(zh: "用台灣版辨識模型", en: "Use the Taiwan speech model"))
-                        Text(MeetingLanguage.ui(zh: "台灣華語、中英夾雜比較準（例如 Slack、TestFlight 這類詞）。放開快捷鍵後才整段辨識，標點照系統辨識的放。只用在語音輸入，會議轉錄照舊。",
-                                                en: "More accurate for Taiwanese Mandarin mixed with English. The whole clip is recognized after you release the shortcut, with punctuation taken from the system recognizer. Used for dictation only, not meetings."))
+                        Text(MeetingLanguage.ui(zh: "台灣華語、中英夾雜比較準（例如 Slack、TestFlight 這類詞）。放開快捷鍵後才整段辨識，標點照系統辨識的放。開會的即時逐字稿也能用，開關在「轉錄」頁。",
+                                                en: "More accurate for Taiwanese Mandarin mixed with English. The whole clip is recognized after you release the shortcut, with punctuation taken from the system recognizer. Live meeting transcripts can use it too; the switch is on the Transcription page."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .disabled(taiwanModel.info == nil)
+                .disabled(taiwanModel.info == nil || !enabled)
                 HStack(spacing: 8) {
                     let catalog = TaiwanASRModel.catalogURL != nil
                     switch taiwanModel.phase {
@@ -138,7 +138,6 @@ struct DictationSettingsView: View {
                     Text(message).font(.caption).foregroundStyle(SuikouPalette.ember).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .disabled(!enabled)
 
             Section {
                 if let polishReason {
