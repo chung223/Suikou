@@ -18,6 +18,8 @@ public sealed class DictationHost : IDisposable
     public VoiceInputWindow Window { get; }
     /// <summary>語音輸入紀錄（§6）：資料夾裡的 dictation-history.json</summary>
     public DictationHistory History { get; }
+    /// <summary>台灣版辨識模型（§4）：匯入、更新、裝在 models\taiwan-asr</summary>
+    public TaiwanAsrModel Taiwan { get; }
     readonly AppHost host;
     DictationHistoryWindow? historyWindow;
 
@@ -25,10 +27,11 @@ public sealed class DictationHost : IDisposable
     {
         this.host = host;
         History = new DictationHistory(Path.Combine(host.Paths.Home, "dictation-history.json"));
+        Taiwan = new TaiwanAsrModel(host.Settings, host.Paths.Models, host.Http);
         Service = new DictationService(host.Settings, host.Models, host.Llm, () => host.Recorder.IsRecording,
             // 詞庫：自己的詞彙表＋公司詞彙表合併（同 JobRunner.GlossaryTerms）
             () => host.Enterprise.Glossary.Merged(host.Db.Glossary().Select(t => t.Term)),
-            device => new WasapiSource(WasapiSource.Kind.Microphone, device), host.Decoder, Output, new DictationContext(), History);
+            device => new WasapiSource(WasapiSource.Kind.Microphone, device), host.Decoder, Output, new DictationContext(), History, Taiwan);
         Window = new VoiceInputWindow(host, Service);
         Hook.Pressed += Service.KeyDown;
         Hook.Released += Service.KeyUp;
@@ -37,6 +40,7 @@ public sealed class DictationHost : IDisposable
         // 開始錄會議：聽到一半的語音輸入取消（麥克風、辨識器都給會議用，避免把開會內容打出去，§3）
         host.Recorder.Started += Service.Cancel;
         Service.Refresh();
+        Taiwan.StartAutoUpdate(() => Service.Enabled && Taiwan.Enabled);
         Sync();
     }
 
@@ -71,6 +75,7 @@ public sealed class DictationHost : IDisposable
         // 視窗開著時 Exit() 之後程序不會結束（同 Program.Quit 關設定、說明那段）
         historyWindow?.Window.Close();
         Hook.Dispose();
+        Taiwan.Dispose();
         Service.Dispose();
         Output.Dispose();
         Window.Close();

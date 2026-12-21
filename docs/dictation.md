@@ -46,8 +46,13 @@ Mac 與 Windows 照同一份做，行為、文字、預設值都要一樣；平�
 - 詞庫：辨識器本身都不吃詞庫，詞庫只用在潤飾的提示詞（§5）。詞庫來源＝使用者的詞彙表＋公司詞彙表合併、去重，最多取 200 個。
 - 辨識結果是空的（沒講話、全是雜音）：不打字，提示「沒聽到聲音」1.5 秒。
 - 靜音防呆：收音時算音量（每約 1100 個樣本一次 RMS，換成 0～1：-50 dB→0、-10 dB→1），整段最大值低於 0.2（約 -42 dBFS）就當沒講話。系統辨識遇到純靜音會冒出字（Mac 實測冒出「To」）。
-- **台灣版辨識模型**（tw-asr：使用者自己微調的 SenseVoiceSmall）。Mac 2026-12-20 已接（`Dictation/TaiwanASR.swift`、`TaiwanASRModel.swift`、`PunctuationTransfer.swift`）；Windows 的 SenseVoice 換 sherpa-onnx 格式的模型檔即可（tw-asr 有電腦版 zip）。
+- **台灣版辨識模型**（tw-asr：使用者自己微調的 SenseVoiceSmall）。Mac 2026-12-20 已接（`Dictation/TaiwanASR.swift`、`TaiwanASRModel.swift`、`PunctuationTransfer.swift`）；Windows 2026-12-22 已接（`TaiwanAsr.cs`、`TaiwanAsrModel.cs`、`PunctuationTransfer.cs`、`ZhNumberITN.cs`），用 tw-asr 的電腦版（sherpa-onnx 格式）。
   - **Mac 做法**：聽的時候照舊用系統辨識（小膠囊即時出字），同時把整段錄音留著（最多 5 分鐘）；放開後整段送台灣版（CoreML 8 位元，前處理與 encoder 都跑 CPU，語言固定中文、`woitn` 不加標點），轉台灣繁體、套語言用字修正，再把**系統辨識的標點搬過來**（兩份拆成「漢字／英文詞／數字」單位用編輯距離對齊，系統在哪個單位後面加標點，台灣版就在對到的單位後面加；句尾標點一律放最後）。之後照常做詞彙表修正、潤飾。台灣版失敗、辨識出空的、錄音短於 0.3 秒或長於 100 秒（encoder 上限約 108 秒）就照用系統辨識。按下快捷鍵就先載入模型，放開時多半已經好了。
+  - **Windows 做法**（2026-12-22）：即時出字與標點照舊用原本的 SenseVoice，放開後整段送台灣版，跟原版收尾同時跑；清理、數字、搬標點的規則跟 Mac 一模一樣（`SuikouTaiwanTests` 直接讀 Mac 的測試句子比）。不同的地方：
+    - 只在會議語言是中文時用；別的語言照舊用原版。
+    - 說話途中關掉、移除、更新模型：這一次照按下快捷鍵時的那份辨識完，結束才換。
+    - **載入前一定要先讀模型檔裡的標記**（`OnnxMetadata`）：要是 `sense_voice_ctc`、`with_itn`＝`without_itn`（鎖了 woitn）、`vocab_size`＝字表行數。sherpa-onnx 1.13.8 載到別種模型（例如 VAD）會讓整個程式直接結束，程式攔不住；壞掉、沒下載完的檔則是丟出攔得住的錯誤。
+    - 實測（這台 20 執行緒的電腦，用 4 條）：3.7～10.9 秒的句子 0.1～0.24 秒，30.6 秒的 0.76 秒，第一次載入約 1 秒。安靜的錄音台灣版出空字串（原版會冒出「我。」）。
   - **為什麼不用模型自己的標點**：tw-asr 第三輪開 `withitn` 時英文詞命中 91%→67%（新考卷 100 句），所以鎖 `woitn`。
   - **正式轉錄不用它**：錄完照舊用設定選的引擎（預設 Breeze）。
   - **開會的即時逐字稿**（Mac，2026-12-21，`TaiwanLive.swift`）：中文會議、有裝模型、開關打開（鍵 `liveTaiwanModel`，沒設過＝開；在「轉錄」頁，有裝模型才顯示）時，斷句、時間、標點照舊靠系統辨識，一句定稿就把那段聲音送台灣版，字換掉、標點搬過來、照詞彙表修正（跟著語音輸入那頁的開關）。正在講的那句仍是系統辨識的字。
@@ -57,8 +62,8 @@ Mac 與 Windows 照同一份做，行為、文字、預設值都要一樣；平�
     - **實測（48 句開會片段接成四段模擬錄音，共 450 秒，答案是 Breeze 的轉寫、不是人工聽打）**：錯字率 系統 33.5%、換字後 32.0%；輸出字數比 0.90、0.93；每句多花約 0.09 秒（中位數，載入後第一句 1.3 秒）。第一版只拿系統聽到字的那段是 33.9%，沒有變好，所以改成接著拿；切法是看這 48 句改的，數字偏樂觀。
   - **模型怎麼來**：模型還不公開發佈（訓練資料授權沒查完），隨口原始碼與安裝檔都公開，**原始碼不寫下載網址**。
     - **自動更新**（2026-12-21）：tw-asr 發佈的模型清單（`asr-models.plist`，Yoin 讀同一份）網址存在這台的設定 `dictationTaiwanCatalog`（只在本機，除錯指令 `dictatemodel catalog <網址>|off`；正式版用 `defaults write men.chung.suikou dictationTaiwanCatalog <網址>`）。設了就在設定頁顯示「下載」（還沒裝）或「檢查更新」。語音輸入與「用台灣版辨識模型」都開著時，App 開著每 12 小時看一次清單；`latest` 那版的檔跟目前裝的不同才下載。跟目前這份 sha256 一樣的檔直接複製（新版多半只換權重），其他的從 `blobs/<sha256>.bin` 下載（大檔分塊），每塊、每個檔核對大小與 sha256；已核對好的檔留在 `download-<id>`，中斷下次接著抓。補上 `manifest.sha256`、`ready.json` 後走跟匯入同一條（逐檔核對、試載入、成功才換掉舊的）。清單檢查規則同 Yoin（格式 1、家族 sensevoice-small、guardRevision ≥ 2、路徑不能跳出資料夾、大小加總對、必要的檔都在），不合理整份不用。自動檢查連不上就安靜等下次；按「檢查更新」失敗會顯示原因。實測：整份 240 MB 下載加核對、試載入約 7 秒（這台的網路）。沒有退回上一版（tw-asr 發佈前已過關卡；要退就先移除再匯入舊的 zip）。
-    - **Windows 的自動更新**（清單 2026-12-21 已發佈，Windows 還沒做）：tw-asr 另發一份電腦版清單 `asr-models-desktop.plist`，跟手機版放在同一個資料夾、共用 `blobs/`，格式一樣（format 1、latest、models），差別：family `sensevoice-sherpa-onnx`、檔案只有 `model.int8.onnx`（大檔分塊）＋`tokens.txt`、guardRevision 在這份是「鎖了 woitn」（=1，發佈腳本上傳前檢查中繼資料 with_itn＝without_itn）。同一個 id（例如 tw-r3）指同一輪，tw-asr 每一輪兩份都會發。Windows 的 `dictationTaiwanCatalog` 存電腦版清單的網址（一樣只存在本機）；必要的檔改成這兩個，其他規則（路徑、sha256、大小加總、核對、試載入才換）照 Mac。
-    - **匯入**（沒設網址時）：設定 → 語音輸入「匯入模型…」選 tw-asr 做好的資料夾或 zip（iCloud「貼貼模型/貼貼語音模型第三輪8位元.zip」）。匯入時檢查必要的檔、`ready.json` 的 guardRevision ≥ 2（前處理修過 Mac 長句算錯）、`manifest.sha256` 逐檔核對、試載入，全過才換上。
+    - **Windows 的自動更新**（清單 2026-12-21 已發佈，Windows 2026-12-22 已做，`TaiwanAsrModel.Update.cs`）：tw-asr 另發一份電腦版清單 `asr-models-desktop.plist`，跟手機版放在同一個資料夾、共用 `blobs/`，格式一樣（format 1、latest、models），差別：family `sensevoice-sherpa-onnx`、檔案只有 `model.int8.onnx`（大檔分塊）＋`tokens.txt`、guardRevision 在這份是「鎖了 woitn」（=1，發佈腳本上傳前檢查中繼資料 with_itn＝without_itn）。同一個 id（例如 tw-r3）指同一輪，tw-asr 每一輪兩份都會發。Windows 的 `dictationTaiwanCatalog` 存電腦版清單的網址（一樣只存在本機）；必要的檔改成這兩個，其他規則（路徑、sha256、大小加總、核對、試載入才換）照 Mac；清單裡其他的檔不下載。實測：第三輪匯入後按「檢查更新」，下載第五輪 240 MB 加核對、換上約 14 秒，下載中照樣可以說話。
+    - **匯入**（沒設網址時）：設定 → 語音輸入「匯入模型…」選 tw-asr 做好的資料夾或 zip（iCloud「貼貼模型/貼貼語音模型第三輪8位元.zip」）。匯入時檢查必要的檔、`ready.json` 的 guardRevision ≥ 2（前處理修過 Mac 長句算錯）、`manifest.sha256` 逐檔核對、試載入，全過才換上。Windows 選 tw-asr 的電腦版 zip，或解開後的 `model.int8.onnx`（字表 `tokens.txt` 要在旁邊；下載時檔名變成「model.int8 (1).onnx」也可以）；電腦版沒有 `ready.json`，改看模型檔裡的標記（見上）。
     - 都裝在 `<資料夾>/models/taiwan-asr/current`，旁邊 `info.json` 記版本、名稱、大小。第一次裝好自動打開「用台灣版辨識模型」（鍵 `dictationTaiwanModel`）。
   - **「里」→「裡」**：簡轉繁字表只在整個詞認得時才把「里」轉成「裡」，口語「這里、心里、頻道里」會留著「里」；除了公里、里長、鄰里、萬里這類真的用「里」的詞，都換成「裡」（`TaiwanASR.fixLi`）。
   - **數字**：模型不轉數字（woitn），由 `ZhNumberITN`（從 Yoin 照抄，規則同 tw-asr `scripts/num_itn.py`，改規則要幾處一起改）轉成 12月26號、下午5點、3500元、0912；「一下」「三個人」不動。系統辨識的「11:50」「3.5」裡的符號不當標點搬。
@@ -157,7 +162,7 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
 - `dictatekeys on|off`（Mac）：單獨的右 ⌥、右 ⌘ 只記下 down／up／chord，不開麥克風；用 `dictatestate` 的 `keyEvents` 看。
 - `dictatestate`：印出目前狀態（idle／listening／finishing／polishing）、最後一次結果、是否有輔助使用權限。
 - `dictatelive <輸出.json>`（Mac）：開會即時逐字稿的每一句，系統辨識與台灣版各自的字、有沒有採用、花多久。搭配 `record-sim`；**先把測試版的 `llmProvider` 設成 `none`**，不然錄完會自動用這台找到的命令列工具整理，逐字稿會送出去。
-- `dictatemodel <模型資料夾>|system|off|import <zip 或資料夾>|remove`（Mac）：台灣版辨識改用指定資料夾、強制系統辨識、照設定；import／remove 走設定頁同一條流程。`dictatefile` 的輸出多 `system`（系統辨識原文）與 `taiwanMs`。用指令匯入 iCloud 裡的檔案時 macOS 會跳「要取用 iCloud 雲碟」的詢問（從設定頁選檔不會）。
+- `dictatemodel <模型資料夾>|system|off|import <zip 或資料夾>|remove`（Mac）：台灣版辨識改用指定資料夾、強制系統辨識、照設定；import／remove 走設定頁同一條流程。`dictatefile` 的輸出多 `system`（系統辨識原文）與 `taiwanMs`。用指令匯入 iCloud 裡的檔案時 macOS 會跳「要取用 iCloud 雲碟」的詢問（從設定頁選檔不會）。Windows 同一組指令，多 `check`（按「檢查更新」）與 `catalog <網址>|off`；`dictatefile` 的輸出多 `taiwan`（還沒搬標點的字）、`taiwanWaitMs`，加 `--nowait` 馬上回來、結果只寫進輸出檔（用來測說話途中換模型）；`dictatestate` 多一塊 `taiwanModel`（只說有沒有設網址，不印出來）。
 
 驗收清單：
 1. 中文一句、中英夾雜一句、沒講話（靜音檔）各跑一次 `dictatefile`，結果合理、靜音不輸出。
@@ -170,7 +175,7 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
 
 | | Mac | Windows |
 |---|---|---|
-| 辨識 | `LiveTranscriber`（SpeechAnalyzer） | SenseVoice（sherpa-onnx），之後可換 tw-asr |
+| 辨識 | `LiveTranscriber`（SpeechAnalyzer） | SenseVoice（sherpa-onnx），中文可再加台灣版（§4） |
 | 放開偵測 | Carbon 快捷鍵的放開事件 | RegisterHotKey 沒有放開事件 → 用低階鍵盤掛鉤或輪詢按鍵狀態 |
 | 模擬貼上 | CGEvent `⌘V`，要輔助使用權限 | SendInput `Ctrl+V`，不用權限（對系統管理員權限的視窗會失敗，提示已複製） |
 | 提示框 | 不搶焦點的 NSPanel | 照 `IslandWindow.cs` 的不搶焦點寫法另寫 `VoiceInputWindow`（WS_EX_TOOLWINDOW｜WS_EX_NOACTIVATE、分享畫面拍不到），不塞進錄音島 |
@@ -196,7 +201,7 @@ DEBUG 版加這些控制指令（Mac 走 `shiyinctl`，Windows 走它現有的 D
     - **macOS 畫按鈕會比設定的顏色亮**（約紅 +17、綠 +20、藍 +18），所以設得比想要的暗；要量就量截圖，不要拿設定值算。12-20 說的「按鈕白字 5.2」是拿設定值算的，實際畫出來只有 3.99（深色 2.79 也是算的，實際更低）。量法：真的視窗（`openwindow onboarding`，App 要在前景，預覽視窗永遠是沒選中的灰色）截圖取像素。實測（12-21）：「下一步」白字 4.88（淺深色都是）、「略過」深色 6.10、淺色 4.95。
     - Windows 的 WinUI 畫法不一樣，照同一個目標（白字 ≥ 4.5、字對底 ≥ 4.5）在 Windows 截圖量，不要直接抄這幾個值。
   - 2026-12-20 已做（Mac）：視窗底色（`suikouPaper`，掛在每個視窗共用的 `dockIconWindow`）、工具列底色（`suikouToolbarPaper`）、主視窗與設定的側欄 `#ECE7DF`／深色 `#25292D`（`suikouSidebar`）、設定頁內容（`suikouFormPaper`）。錄音中的紅點、停止鈕、清單的「錄音中」用 `Color.recordingDot`（陶土紅）；**失敗、錯誤訊息照舊系統紅**，才分得出「在錄」和「壞了」。拾音原版（`Brand.isSuikou` 為 false）全部照舊。
-  - 2026-12-20 已做（Windows）：同一組顏色放在 `SuikouPalette.cs`，上游的檔案只改「選哪個顏色」那一行。視窗底色（`Ui.WindowBackground`）、標題列同底色（`WindowPlacement.FollowTheme`，系統的白條、深灰條換掉）、主視窗與設定的側欄（`Ui.SidebarBackground`）、設定右邊的內容區（NavigationView 的內容層）、主色青瓷綠換陶土（`Ui.Celadon`、WinUI 的強調色七階，名字不改）。錄音中的紅點、清單與側欄的「錄音中」、「停止並轉錄」按鈕、錄音島的紅點與停止鈕用陶土紅（`Ui.Recording`），失敗、錯誤、刪除照舊 `Ui.Danger`。對比主題（高對比）時照舊用系統色。
+  - 2026-12-20 已做（Windows）：同一組顏色放在 `SuikouPalette.cs`，上游的檔案只改「選哪個顏色」那一行。視窗底色（`Ui.WindowBackground`）、標題列同底色（`WindowPlacement.FollowTheme`，系統的白條、深灰條換掉）、主視窗與設定的側欄（`Ui.SidebarBackground`）、設定右邊的內容區（NavigationView 的內容層）、主色青瓷綠換陶土（`Ui.Celadon`、WinUI 的強調色七階，名字不改）。錄音中的紅點、清單與側欄的「錄音中」、「停止並轉錄」按鈕、錄音島的紅點與停止鈕用陶土紅（`Ui.Recording`），失敗、錯誤、刪除照舊 `Ui.Danger`。對比主題（高對比）時照舊用系統色。2026-12-22 從截圖量過：「停止並轉錄」淺色白字 4.5、深色黑字 6.5，說明小字 6.2／9.0，錯誤紅字 5.3，都在 4.5 以上。
 - **圖示**：新做，用 MiniMax 生候選給使用者挑，不手畫。
 - **動畫**：慢、橫向、細緻；音量條是橫向細條；只在聽的時候動，閒著完全不動（省電優先於滑順）。
    - 2026-12-20 已做（Mac）：從 SwiftUI-Motion-Library（MIT）挑四個「有事件才動一次」的效果，抄進 `Sources/Shiyin/Vendor/SwiftUIMotion/Motion.swift`（改了哪裡檔頭有寫）。第一次打開的三張卡片：依序浮上來（StaggeredAppear）、滑鼠移上去輕輕浮起（HoverLift，調成不傾斜、陰影淡）、按下縮一點（Pressable）。小膠囊：出錯的提示（沒麥克風權限、麥克風打不開、沒聽到聲音、潤飾失敗）出現 0.4 秒後左右輕搖一下（Shake，幅度 6 點），一般提示不搖；跟提示同一刻搖會被淡入吃掉，所以要等。背景類、粒子、著色器一律不用（會一直畫）。Windows 要做可照同樣四個時機。

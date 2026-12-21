@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Shiyin.Localization;
 using Shiyin.Model;
 using Shiyin.Services;
+using Shiyin.Services.Capture;
 using Shiyin.Suikou;
 
 namespace Shiyin.App;
@@ -43,7 +44,73 @@ public sealed partial class SettingsWindow
     }
 
     string DictationSignature(DictationService service) =>
-        string.Join("|", service.Enabled, service.Ready, service.ModelState, service.HotKey, service.PolishSetting, service.PolishUnavailable, capturingHotKey);
+        string.Join("|", service.Enabled, service.Ready, service.ModelState, service.HotKey, service.PolishSetting, service.PolishUnavailable, capturingHotKey,
+            service.Taiwan?.Enabled, service.Taiwan?.Installed, service.Taiwan?.Current, service.Taiwan?.UpToDate, service.Taiwan?.HasCatalog, service.TaiwanFailed);
+
+    /// <summary>台灣版辨識模型（§4，同 Mac）：開關、說明，下面一列是裝了哪一版、下載／匯入／檢查更新／移除</summary>
+    IEnumerable<FrameworkElement> TaiwanModel(DictationService service, TaiwanAsrModel taiwan)
+    {
+        var installed = taiwan.Installed;
+        var phase = taiwan.Current;
+        var toggle = Ui.Toggle(MeetingLanguages.Ui("用台灣版辨識模型", "Use the Taiwan speech model"), taiwan.Enabled && installed is not null, on => S.Set(TaiwanAsrModel.EnabledKey, on));
+        toggle.IsEnabled = installed is not null && service.Enabled;
+        yield return toggle;
+        yield return Note(MeetingLanguages.Ui("台灣華語、中英夾雜比較準（例如 Slack、TestFlight 這類詞）。放開快捷鍵後才整段辨識，標點照原本的辨識放。只用在語音輸入，會議的逐字稿不變。",
+            "More accurate for Taiwanese Mandarin mixed with English. The whole clip is recognized after you release the shortcut, with punctuation taken from the original recognizer. Only used for voice input; meeting transcripts don't change."));
+
+        if (phase.IsBusy)
+        {
+            yield return Ui.Text(phase.Step switch
+            {
+                TaiwanAsrModel.Step.Downloading => MeetingLanguages.Ui($"下載台灣版模型 {(int)(phase.Fraction * 100)}%", $"Downloading the Taiwan model {(int)(phase.Fraction * 100)}%"),
+                TaiwanAsrModel.Step.Checking => MeetingLanguages.Ui("檢查有沒有新版…", "Checking for a new version…"),
+                _ => MeetingLanguages.Ui("核對、安裝模型中…", "Checking and installing the model…"),
+            }, 13, color: Ui.Secondary);
+            yield break;
+        }
+
+        string status;
+        FrameworkElement[] buttons;
+        if (installed is not null)
+        {
+            status = taiwan.HasCatalog && taiwan.UpToDate
+                ? MeetingLanguages.Ui($"「{installed.Name}」，已是最新版", $"\"{installed.Name}\", up to date")
+                : MeetingLanguages.Ui($"已裝「{installed.Name}」，{Recorder.ByteCount(installed.Bytes)}", $"Installed \"{installed.Name}\", {Recorder.ByteCount(installed.Bytes)}");
+            buttons =
+            [
+                taiwan.HasCatalog
+                    ? Ui.Button(MeetingLanguages.Ui("檢查更新", "Check for Update"), () => _ = taiwan.CheckForUpdate(manual: true))
+                    : Ui.Button(MeetingLanguages.Ui("換一份…", "Replace…"), () => _ = PickTaiwanModel(taiwan)),
+                Ui.Button(MeetingLanguages.Ui("移除", "Remove"), () => _ = taiwan.Remove()),
+            ];
+        }
+        else if (taiwan.HasCatalog)
+        {
+            status = MeetingLanguages.Ui("要先下載模型（約 240 MB），之後有新版會自動更新。", "Download the model first (about 240 MB). New versions update automatically.");
+            buttons = [Ui.Button(MeetingLanguages.Ui("下載", "Download"), () => _ = taiwan.CheckForUpdate(manual: true))];
+        }
+        else
+        {
+            status = MeetingLanguages.Ui("要先匯入模型檔（tw-asr 做好的電腦版 zip，或解開後的 model.int8.onnx）。", "Import the model first (the desktop zip made by tw-asr, or the unzipped model.int8.onnx).");
+            buttons = [Ui.Button(MeetingLanguages.Ui("匯入模型…", "Import Model…"), () => _ = PickTaiwanModel(taiwan))];
+        }
+        yield return Ui.Bar(Ui.Text(status, 13, color: Ui.Secondary), null, Ui.Row(8, buttons));
+        if (phase.Message is { } message) yield return Ui.Text(message, 13, color: Ui.Danger);
+        else if (service.TaiwanFailed) yield return Ui.Text(MeetingLanguages.Ui("台灣版模型載入失敗，先用原本的辨識。移除後再裝一次試試。",
+            "The Taiwan model failed to load, so the original recognizer is used. Try removing it and installing it again."), 13, color: Ui.Danger);
+    }
+
+    async Task PickTaiwanModel(TaiwanAsrModel taiwan)
+    {
+        try
+        {
+            var picker = new Windows.Storage.Pickers.FileOpenPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.Downloads };
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+            foreach (var ext in new[] { ".zip", ".onnx" }) picker.FileTypeFilter.Add(ext);
+            if (await picker.PickSingleFileAsync() is { } file) await taiwan.Import(file.Path);
+        }
+        catch (System.Runtime.InteropServices.COMException e) { Log.Error($"taiwan asr picker failed: {e.HResult:x}"); }
+    }
 
     FrameworkElement DictationPage()
     {
@@ -85,6 +152,10 @@ public sealed partial class SettingsWindow
         reset.IsEnabled = S.String(DictationHotKey.SettingKey) is not null && !capturingHotKey;
         column.Children.Add(Ui.Bar(Ui.Text(MeetingLanguages.Ui("快捷鍵", "Shortcut"), 14), null, Ui.Row(8, record, clear, reset)));
         column.Children.Add(Note(L.T("按住說話、放開結束；點一下則持續聽，再按一下結束。聽的時候按 Esc 取消。")));
+
+        // 台灣版辨識模型（§4）：同 Mac 放在快捷鍵和潤飾中間
+        if (service.Taiwan is { } taiwan)
+            foreach (var element in TaiwanModel(service, taiwan)) column.Children.Add(element);
 
         // 3. AI 潤飾：不能用時灰掉並說原因（§5）
         var unavailable = service.PolishUnavailable;

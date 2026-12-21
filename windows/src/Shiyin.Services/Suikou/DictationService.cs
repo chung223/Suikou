@@ -64,9 +64,19 @@ public sealed class DictationService : IDisposable
     public DictationHistory? History { get; }
     readonly object gate = new();
 
+    /// <summary>台灣版辨識模型裝在哪、要不要用（§4）；null 是不用（測試）</summary>
+    public TaiwanAsrModel? Taiwan { get; }
+
     SenseVoiceRecognizer? recognizer;
     MeetingLanguage? recognizerLanguage;
     bool loading;
+    /// <summary>台灣版的辨識器；taiwanKey 是載入的（或載入失敗的）那一份</summary>
+    SenseVoiceRecognizer? taiwanRecognizer;
+    string? taiwanKey;
+    bool taiwanLoading;
+    /// <summary>換掉的辨識器：正在說話的那次可能還要用，等它結束才釋放</summary>
+    readonly List<SenseVoiceRecognizer> retired = [];
+    bool disposed;
     Session? session;
     Notice? notice;
     Timer? noticeTimer;
@@ -75,7 +85,7 @@ public sealed class DictationService : IDisposable
 
     public DictationService(AppSettings settings, ModelStore models, LLMClient llm, Func<bool> isRecording, Func<IEnumerable<string>> glossary,
                             Func<string, IAudioSource> microphone, IAudioDecoder decoder, IDictationOutput output, IDictationContext? context = null,
-                            DictationHistory? history = null)
+                            DictationHistory? history = null, TaiwanAsrModel? taiwan = null)
     {
         this.settings = settings;
         this.models = models;
@@ -87,10 +97,18 @@ public sealed class DictationService : IDisposable
         this.output = output;
         this.context = context;
         History = history;
+        Taiwan = taiwan;
         settings.Changed += key =>
         {
             if (key is EnabledKey or AppSettings.DefaultMeetingLanguageKey) Refresh();
-            if (key is EnabledKey or PolishKey or DictationHotKey.SettingKey or AppSettings.ProviderKey) Changed?.Invoke();
+            if (key is TaiwanAsrModel.EnabledKey) RefreshTaiwan();
+            if (key is EnabledKey or PolishKey or DictationHotKey.SettingKey or AppSettings.ProviderKey or TaiwanAsrModel.EnabledKey or TaiwanAsrModel.CatalogKey)
+                Changed?.Invoke();
+        };
+        if (taiwan is not null) taiwan.Changed += () =>
+        {
+            RefreshTaiwan();
+            Changed?.Invoke();
         };
         models.Changed += model => { if (model == ModelStore.Model.FastRecognition) Refresh(); };
     }
@@ -179,11 +197,13 @@ public sealed class DictationService : IDisposable
     /// </summary>
     public void Refresh()
     {
+        RefreshTaiwan();
         SenseVoiceRecognizer? release = null;
         var load = false;
         var language = Language;
         lock (gate)
         {
+            if (disposed) return;
             if (!Enabled)
             {
                 if (session is null) (release, recognizer, recognizerLanguage) = (recognizer, null, null);
@@ -220,10 +240,81 @@ public sealed class DictationService : IDisposable
                 recognizerLanguage = loaded is null ? recognizerLanguage : language;
                 if (loaded is null) old = null;
             }
-            old?.Dispose();
+            Retire(old);
             Changed?.Invoke();
             // 載入中設定又變了（關掉、換語言）：再看一次
             if (loaded is not null && (!Enabled || Language != language)) Refresh();
+        });
+    }
+
+    /// <summary>釋放換掉的辨識器；正在說話就先留著，結束後（Refresh）再放</summary>
+    void Retire(SenseVoiceRecognizer? old)
+    {
+        List<SenseVoiceRecognizer> release;
+        lock (gate)
+        {
+            if (old is not null) retired.Add(old);
+            if (session is not null && !disposed) return;
+            release = [.. retired];
+            retired.Clear();
+        }
+        foreach (var recognizer in release) recognizer.Dispose();
+    }
+
+    /// <summary>台灣版在用（載入好了，放開快捷鍵後會用它）</summary>
+    public bool TaiwanReady { get { lock (gate) return taiwanRecognizer is not null; } }
+    /// <summary>裝了也打開了，但載入失敗：照舊用原版辨識，設定頁要說</summary>
+    public bool TaiwanFailed { get { lock (gate) return taiwanKey is not null && taiwanRecognizer is null && !taiwanLoading; } }
+
+    /// <summary>
+    /// 照設定載入或放掉台灣版（§4）：語音輸入開著、語言是中文、裝了也打開才載入，跟原版一樣一直留著（再多約 240 MB）。
+    /// 正在說話時不動，結束後再看一次；換了新版先載好新的才放掉舊的
+    /// </summary>
+    void RefreshTaiwan()
+    {
+        Retire(null);
+        if (Taiwan is null) return;
+        SenseVoiceRecognizer? release = null;
+        string directory, key;
+        lock (gate)
+        {
+            if (disposed || taiwanLoading || session is not null) return;
+            var active = Enabled && Language == MeetingLanguage.Zh ? Taiwan.Active : null;
+            if (active?.Key == taiwanKey) return;
+            if (active is null) (release, taiwanRecognizer, taiwanKey) = (taiwanRecognizer, null, null);
+            else taiwanLoading = true;
+            (directory, key) = active ?? ("", "");
+        }
+        if (key.Length == 0)
+        {
+            release?.Dispose();
+            Changed?.Invoke();
+            return;
+        }
+        Task.Run(() =>
+        {
+            SenseVoiceRecognizer? loaded = null;
+            try
+            {
+                var clock = Stopwatch.StartNew();
+                loaded = TaiwanAsrModel.Load(directory);
+                Log.Info($"dictation taiwan recognizer loaded in {clock.ElapsedMilliseconds} ms");
+            }
+            catch (Exception e)
+            {
+                Log.Error($"dictation taiwan recognizer failed: {e.GetType().Name}");
+            }
+            SenseVoiceRecognizer? old;
+            lock (gate)
+            {
+                taiwanLoading = false;
+                old = taiwanRecognizer;
+                (taiwanRecognizer, taiwanKey) = (loaded, key);
+                if (disposed) (old, taiwanRecognizer) = (loaded, null);
+            }
+            Retire(old);
+            Changed?.Invoke();
+            RefreshTaiwan();   // 載入中設定又變了（關掉、換一份）：再看一次
         });
     }
 
@@ -288,7 +379,10 @@ public sealed class DictationService : IDisposable
             if (session is not null) return "busy";
             if (recognizer is null) return "not ready";
             var source = file is null ? microphone(settings.InputDevice) : new FileSource(file, speed, decoder);
-            s = new Session(recognizer, Files(), source) { ByKey = byKey, TapMode = tap, Paste = paste, Done = done };
+            s = new Session(recognizer, Files(), source)
+            {
+                ByKey = byKey, TapMode = tap, Paste = paste, Done = done, Taiwan = Language == MeetingLanguage.Zh ? taiwanRecognizer : null,
+            };
             session = s;
             notice = null;
         }
@@ -370,6 +464,7 @@ public sealed class DictationService : IDisposable
         {
             try { s.Source.Stop(); } catch (Exception e) { Log.Error($"dictation stop failed: {e.GetType().Name}"); }
             s.Live.Dispose();
+            Refresh();   // 說話時沒處理的設定變更（關掉、換語言、換模型）
         });
     }
 
@@ -390,6 +485,26 @@ public sealed class DictationService : IDisposable
         /// <summary>DEBUG 的 --set debugDictationCompare=YES：整段錄音再辨識一次的結果與秒數（決定要不要整段重辨識用，§4、§11）</summary>
         public string? Whole { get; init; }
         public double WholeSeconds { get; init; }
+        /// <summary>原版辨識的字；台灣版的字（還沒搬標點；沒用台灣版是 null），辨識花的毫秒、原版收尾後還等了它多久</summary>
+        public string System { get; init; } = "";
+        public string? Taiwan { get; init; }
+        public double TaiwanMs { get; init; }
+        public double TaiwanWaitMs { get; init; }
+    }
+
+    /// <summary>整段錄音送台灣版辨識（§4）；太短、太長、失敗回空字串，照用原版的</summary>
+    static (string Text, double Ms) RecognizeTaiwan(SenseVoiceRecognizer recognizer, Session s)
+    {
+        float[] samples;
+        lock (s.Samples) samples = [.. s.Samples];
+        if (!TaiwanAsr.Accepts(samples.Length)) return ("", 0);
+        var clock = Stopwatch.StartNew();
+        try { return (TaiwanAsr.Clean(recognizer.RecognizeRaw(samples)), clock.Elapsed.TotalMilliseconds); }
+        catch (Exception e)
+        {
+            Log.Error($"dictation taiwan failed: {e.GetType().Name}");
+            return ("", clock.Elapsed.TotalMilliseconds);
+        }
     }
 
     /// <summary>
@@ -409,16 +524,15 @@ public sealed class DictationService : IDisposable
         try
         {
             try { s.Source.Stop(); } catch (Exception e) { Log.Error($"dictation stop failed: {e.GetType().Name}"); }
+            bool heard;
+            lock (gate) heard = s.Level.Heard;
+            // 台灣版：整段錄音跟等原版收尾同時辨識（很小聲就不送）
+            var taiwan = heard && s.Taiwan is { } model ? Task.Run(() => RecognizeTaiwan(model, s)) : null;
             // 等最後一句定稿，最多 3 秒；逾時就用目前有的（定稿＋暫定）
             var finished = Task.Run(s.Live.Finish);
             var inTime = await Task.WhenAny(finished, Task.Delay(DictationTiming.FinalWait)) == finished;
             string text;
-            bool heard;
-            lock (gate)
-            {
-                text = inTime ? Join(s.Finals) : s.Display();
-                heard = s.Level.Heard;
-            }
+            lock (gate) text = inTime ? Join(s.Finals) : s.Display();
             text = text.Trim();
             var finalSeconds = s.Ended.Elapsed.TotalSeconds;
             string? whole = null;
@@ -431,15 +545,25 @@ public sealed class DictationService : IDisposable
                 whole = s.Recognizer.Recognize(all);
                 wholeSeconds = clock.Elapsed.TotalSeconds;
             }
-            Log.Info($"dictation finished: {s.Samples.Count / 16000.0:0.0}s audio, peak {s.Level.Peak:0.00}, {text.Length} chars, final in time {inTime}");
+            var language = Language;
+            text = settings.Script(text, language);
+            // 台灣版的字換上去、原版的標點搬過來；辨識出空的（失敗、太短太長）就照用原版的（§4，同 Mac）
+            var original = text;
+            var (taiwanText, taiwanMs) = taiwan is null ? ("", 0) : await taiwan;
+            var taiwanWaitMs = taiwan is null ? 0 : (s.Ended.Elapsed.TotalSeconds - finalSeconds) * 1000;
+            if (heard && taiwanText.Length > 0)
+            {
+                taiwanText = settings.Script(language.Profile.FixScript(taiwanText), language);
+                text = original.Length == 0 ? taiwanText : PunctuationTransfer.Apply(original, taiwanText);
+            }
+            Log.Info($"dictation finished: {s.Samples.Count / 16000.0:0.0}s audio, peak {s.Level.Peak:0.00}, {text.Length} chars, final in time {inTime}"
+                + (taiwan is null ? "" : $", taiwan {taiwanMs:0} ms"));
             if (!heard || text.Length == 0)
             {
                 Show(L.T("沒聽到聲音"));
-                result = new Result("", s.Ended.Elapsed.TotalSeconds);
+                result = new Result("", s.Ended.Elapsed.TotalSeconds) { System = original, Taiwan = taiwan is null ? null : taiwanText };
                 return;
             }
-            var language = Language;
-            text = settings.Script(text, language);
             var recognized = text;
             // 先在本機照詞彙表修專有名詞（同音字）與英文詞（拼錯、大小寫、空格），潤飾拿到的就是對的寫法；沒開潤飾也照樣修（§5，同 Mac）
             if (FixTerms)
@@ -481,7 +605,7 @@ public sealed class DictationService : IDisposable
             result = new Result(text, s.Ended.Elapsed.TotalSeconds, null, polished, polishFailed)
             {
                 Recognized = recognized, Fixed = fixedText, FinalSeconds = finalSeconds, Whole = whole, WholeSeconds = wholeSeconds,
-                App = target?.Exe,
+                App = target?.Exe, System = original, Taiwan = taiwan is null ? null : taiwanText, TaiwanMs = taiwanMs, TaiwanWaitMs = taiwanWaitMs,
             };
         }
         catch (Exception e)
@@ -495,6 +619,7 @@ public sealed class DictationService : IDisposable
             s.Live.Dispose();
             s.Done?.TrySetResult(result);
             Changed?.Invoke();
+            Refresh();   // 說話時沒處理的設定變更（關掉、換語言、換模型）
         }
     }
 
@@ -644,8 +769,11 @@ public sealed class DictationService : IDisposable
         Cancel();
         lock (gate)
         {
+            disposed = true;
             recognizer?.Dispose();
             recognizer = null;
+            taiwanRecognizer?.Dispose();
+            taiwanRecognizer = null;
             noticeTimer?.Dispose();
         }
     }
@@ -654,6 +782,8 @@ public sealed class DictationService : IDisposable
     {
         public IAudioSource Source { get; } = source;
         public SenseVoiceRecognizer Recognizer { get; } = recognizer;
+        /// <summary>這次要用的台灣版辨識器；null 是照舊用原版的</summary>
+        public SenseVoiceRecognizer? Taiwan { get; init; }
         public LiveTranscriber Live { get; } = new(recognizer, files);
         public DictationLevel Level { get; } = new();
         public List<float> Samples { get; } = [];

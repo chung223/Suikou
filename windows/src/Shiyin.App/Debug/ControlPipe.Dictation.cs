@@ -101,7 +101,7 @@ public static partial class ControlPipe
                 return (JsonNode)new JsonObject { ["exe"] = app?.Exe, ["name"] = app?.Name, ["selection"] = probe.Selection() };
             }));
         }
-        if (args.FirstOrDefault() is not ("dictate" or "dictatefile" or "dictatestate" or "dictateset" or "dictateterms" or "dictatellm")) return null;
+        if (args.FirstOrDefault() is not ("dictate" or "dictatefile" or "dictatestate" or "dictateset" or "dictateterms" or "dictatellm" or "dictatemodel")) return null;
         if (DictationHost.Current is not { } dictation) return new JsonObject { ["error"] = "dictation not started" };
         var service = dictation.Service;
         switch (args[0])
@@ -127,7 +127,15 @@ public static partial class ControlPipe
                 var select = args.Skip(2).FirstOrDefault(a => a.StartsWith("select=", StringComparison.Ordinal))?[7..];
                 var app = args.Skip(2).FirstOrDefault(a => a.StartsWith("app=", StringComparison.Ordinal))?[4..] is { } exe
                     ? new AppTone.Target(exe, exe) : null;
-                return Later(async () =>
+                // --nowait：馬上回來、結果只寫進輸出檔，才能在「說話途中」下別的指令（換模型、改設定）
+                if (args.Contains("--nowait"))
+                {
+                    _ = RunFile();
+                    return Ok;
+                }
+                return Later(RunFile);
+
+                async Task<JsonNode> RunFile()
                 {
                     var r = await service.RunFile(path, paste, speed, select, app);
                     var json = new JsonObject
@@ -136,12 +144,13 @@ public static partial class ControlPipe
                         ["notice"] = service.CurrentNotice?.Text,
                         ["recognized"] = r.Recognized, ["finalSeconds"] = Math.Round(r.FinalSeconds, 3),
                         ["fixed"] = r.Fixed, ["edited"] = r.Edited, ["app"] = r.App,
+                        ["system"] = r.System, ["taiwan"] = r.Taiwan, ["taiwanMs"] = Math.Round(r.TaiwanMs), ["taiwanWaitMs"] = Math.Round(r.TaiwanWaitMs),
                     };
                     if (r.Whole is { } whole) (json["whole"], json["wholeSeconds"]) = (whole, Math.Round(r.WholeSeconds, 3));
                     if (r.Error is { } error) json["error"] = error;
                     if (output is not null) File.WriteAllText(output, json.ToJsonString(Pretty));
                     return json;
-                });
+                }
             }
             // dictateset <設定名稱> <值|-（刪掉）>：改 settings.json 的一個值（驗收時切 dictationEnabled、dictationPolish、openaiCompatibleBaseURL…）
             case "dictateset" when args.Length > 2:
@@ -150,6 +159,23 @@ public static partial class ControlPipe
                 else host.Settings.Set(args[1], args[2]);
                 host.Settings.NotifySummarizerChanged();
                 return Ok;
+            // dictatemodel <模型資料夾>|system|off：驗證用，台灣版改用這個資料夾（system＝強制原版；off＝照設定），同 Mac
+            // dictatemodel import <zip 或資料夾>｜remove｜check｜catalog <網址>|off：同設定頁；網址只存在這台，不要寫進 repo
+            case "dictatemodel" when args.Length > 1:
+            {
+                var model = dictation.Taiwan;
+                switch (args[1])
+                {
+                    case "off": model.SetDebug(null, false); break;
+                    case "system": model.SetDebug(null, true); break;
+                    case "import" when args.Length > 2: return Later(async () => { await model.Import(args[2]); return TaiwanState(dictation); });
+                    case "remove": return Later(async () => { await model.Remove(); return TaiwanState(dictation); });
+                    case "check": _ = model.CheckForUpdate(manual: true); break;   // 不等下載完，進度看 dictatestate
+                    case "catalog" when args.Length > 2: host.Settings.Set(TaiwanAsrModel.CatalogKey, args[2] == "off" ? null : args[2]); break;
+                    default: model.SetDebug(args[1], false); break;
+                }
+                return Ok;
+            }
             // dictateterms <詞,詞,…>|off：驗證用的詞彙表，加在使用者的詞彙表後面（不寫進資料庫，同 Mac）
             case "dictateterms" when args.Length > 1:
                 service.DebugTerms = args[1] == "off" ? [] : args[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -178,6 +204,19 @@ public static partial class ControlPipe
         return null;
     }
 
+    static JsonNode TaiwanState(DictationHost dictation)
+    {
+        var model = dictation.Taiwan;
+        var phase = model.Current;
+        return new JsonObject
+        {
+            ["installed"] = model.Installed?.Name, ["id"] = model.Installed?.Id, ["bytes"] = model.Installed?.Bytes ?? 0,
+            ["phase"] = phase.Step.ToString().ToLowerInvariant() + (phase.Step == TaiwanAsrModel.Step.Downloading ? $" {(int)(phase.Fraction * 100)}%" : ""),
+            ["message"] = phase.Message, ["upToDate"] = model.UpToDate, ["catalog"] = model.HasCatalog, ["on"] = model.Enabled,
+            ["active"] = model.Active?.Directory, ["ready"] = dictation.Service.TaiwanReady, ["failed"] = dictation.Service.TaiwanFailed,
+        };
+    }
+
     static JsonObject DictationState(DictationHost dictation)
     {
         var service = dictation.Service;
@@ -198,6 +237,7 @@ public static partial class ControlPipe
             ["polishUnavailable"] = service.PolishUnavailable,
             ["ready"] = service.Ready,
             ["model"] = service.ModelState.ToString(),
+            ["taiwanModel"] = TaiwanState(dictation),
             ["window"] = new JsonObject
             {
                 ["visible"] = dictation.Window.Showing, ["shown"] = dictation.Window.Shown,

@@ -23,14 +23,16 @@ public sealed class SenseVoiceRecognizer : IDisposable
     readonly MeetingLanguage language;
     readonly Opencc? opencc;
     readonly object gate = new();
+    bool disposed;
 
-    public SenseVoiceRecognizer(SenseVoiceModels models, MeetingLanguage language, int threads = 2)
+    /// <summary>itn：加標點、數字轉阿拉伯數字；隨口的台灣版模型要關掉（docs/dictation.md §4）</summary>
+    public SenseVoiceRecognizer(SenseVoiceModels models, MeetingLanguage language, int threads = 2, bool itn = true)
     {
         this.language = language;
         var config = new OfflineRecognizerConfig();
         config.ModelConfig.SenseVoice.Model = models.Model;
         config.ModelConfig.SenseVoice.Language = language.Profile.Live.Windows;
-        config.ModelConfig.SenseVoice.UseInverseTextNormalization = 1;
+        config.ModelConfig.SenseVoice.UseInverseTextNormalization = itn ? 1 : 0;
         config.ModelConfig.Tokens = models.Tokens;
         config.ModelConfig.NumThreads = threads;
         config.ModelConfig.Provider = "cpu";
@@ -40,20 +42,31 @@ public sealed class SenseVoiceRecognizer : IDisposable
         if (language.Profile.Live.WindowsConvert is { } convert) opencc = new Opencc(convert);
     }
 
-    public void Dispose() => recognizer.Dispose();
-
-    public string Recognize(float[] samples)
+    /// <summary>還在辨識就等它做完；之後再叫 Recognize 回空字串（用到釋放掉的模型會讓整個程序當掉）</summary>
+    public void Dispose()
     {
-        if (samples.Length < 1600) return "";
-        string text;
         lock (gate)
         {
+            if (disposed) return;
+            disposed = true;
+            recognizer.Dispose();
+        }
+    }
+
+    public string Recognize(float[] samples) => RecognizeRaw(samples) is { Length: > 0 } text ? Clean(text) : "";
+
+    /// <summary>模型原本的輸出：沒去標籤、沒轉繁體</summary>
+    public string RecognizeRaw(float[] samples)
+    {
+        if (samples.Length < 1600) return "";
+        lock (gate)
+        {
+            if (disposed) return "";
             using var stream = recognizer.CreateStream();
             stream.AcceptWaveform((int)WhisperRules.SampleRate, samples);
             recognizer.Decode(stream);
-            text = stream.Result.Text;
+            return stream.Result.Text;
         }
-        return Clean(text);
     }
 
     /// <summary>拿掉模型的標籤（&lt;|zh|&gt; 這種）、中文轉台灣繁體</summary>
