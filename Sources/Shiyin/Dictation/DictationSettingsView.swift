@@ -15,16 +15,10 @@ struct DictationSettingsView: View {
     @AppStorage(DictationSettings.taiwanModelKey) private var taiwan = false
     private let taiwanModel = TaiwanASRModel.shared
     @Environment(\.openWindow) private var openWindow
-    @State private var recording = false
-    @State private var monitor: Any?
+    /// 正在錄哪一顆快捷鍵（DictationShortcutRow）
+    @State private var recording: DictationKey?
     @State private var trusted = TextInserter.isTrusted
-    @State private var hotKeyFailed = false
-    /// 錄快捷鍵時正按著的修飾鍵（按鈕上即時顯示「⌃⌥…」）
-    @State private var held = HeldModifiers()
-    /// 錄快捷鍵時按的鍵不能用：說明為什麼（原本默默忽略，看起來像沒反應）
-    @State private var recordHint: String?
 
-    private var shortcut: DictationShortcut? { storedHotKey.isEmpty ? nil : DictationShortcut(stored: storedHotKey) ?? .default }
     private var polishReason: String? { DictationPolisher.unavailableReason }
     /// 目前用哪一種潤飾（兩種都能用時照選的）
     private var engine: DictationPolisher.Engine? {
@@ -43,47 +37,13 @@ struct DictationSettingsView: View {
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .onChange(of: enabled) { _, _ in refreshHotKeyStatus() }
             }
 
             Section {
-                LabeledContent(MeetingLanguage.ui(zh: "快捷鍵", en: "Shortcut")) {
-                    HStack(spacing: 8) {
-                        Button(recording ? (held.now.isEmpty ? MeetingLanguage.ui(zh: "請按下新的快捷鍵…", en: "Press the new shortcut…") : held.now + "…")
-                                         : (shortcut?.display ?? MeetingLanguage.ui(zh: "未設定", en: "Not set"))) {
-                            recording ? stopRecording() : startRecording()
-                        }
-                        .font(.system(.body, design: .rounded).weight(.medium))
-                        .frame(minWidth: 120)
-                        if shortcut != nil, !recording {
-                            Button(MeetingLanguage.ui(zh: "清除", en: "Clear")) { storedHotKey = ""; refreshHotKeyStatus() }
-                                .buttonStyle(.link)
-                        }
-                        if storedHotKey != DictationShortcut.default.stored, !recording {
-                            Button(MeetingLanguage.ui(zh: "恢復預設", en: "Reset")) { storedHotKey = DictationShortcut.default.stored; refreshHotKeyStatus() }
-                                .buttonStyle(.link)
-                        }
-                    }
-                }
-                Text(MeetingLanguage.ui(zh: "按住說話、放開結束；點一下則持續聽，再按一下結束。聽的時候按 Esc 取消。",
-                                        en: "Hold to talk and release to finish. Tap once to keep listening, and tap again to finish. Press Esc to cancel."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if recording {
-                    Text(recordHint ?? MeetingLanguage.ui(zh: "只按右邊的 ⌥ 或 ⌘，或按住 ⌃、⌥、⌘ 再加一個鍵，例如 ⌥D。按 Esc 取消。",
-                                                          en: "Press the right ⌥ or ⌘ alone, or hold ⌃, ⌥ or ⌘ and press another key, for example ⌥D. Press Esc to cancel."))
-                        .font(.caption).foregroundStyle(recordHint == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(SuikouPalette.ember))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let solo = shortcut?.solo, !trusted, !recording {
-                    Text(MeetingLanguage.ui(zh: "只按 \(solo.display) 要先允許「輔助使用」才有作用，按這頁最下面的「允許」。",
-                                            en: "Using \(solo.display) alone needs Accessibility access. Click Allow at the bottom of this page."))
-                        .font(.caption).foregroundStyle(SuikouPalette.ember).fixedSize(horizontal: false, vertical: true)
-                }
-                if hotKeyFailed {
-                    Text(MeetingLanguage.ui(zh: "這組快捷鍵沒辦法註冊，可能已經被其他 App 使用，換一組試試。",
-                                            en: "This shortcut couldn't be registered. Another app may be using it; try a different one."))
-                        .font(.caption).foregroundStyle(SuikouPalette.ember)
-                }
+                DictationShortcutRow(key: .main, title: MeetingLanguage.ui(zh: "快捷鍵", en: "Shortcut"),
+                                     note: MeetingLanguage.ui(zh: "按住說話、放開結束；點一下則持續聽，再按一下結束。聽的時候按 Esc 取消。",
+                                                              en: "Hold to talk and release to finish. Tap once to keep listening, and tap again to finish. Press Esc to cancel."),
+                                     stored: $storedHotKey, defaultStored: DictationShortcut.default.stored, recording: $recording, trusted: trusted)
             }
             .disabled(!enabled)
 
@@ -211,7 +171,7 @@ struct DictationSettingsView: View {
             }
             .disabled(!enabled)
 
-            DictationTranslationSection()
+            DictationTranslationSection(recording: $recording, trusted: trusted)
                 .disabled(!enabled)
 
             Section {
@@ -251,10 +211,6 @@ struct DictationSettingsView: View {
         }
         .formStyle(.grouped)
         .modifier(AccessibilityTrustWatch(trusted: $trusted))
-        .onAppear { refreshHotKeyStatus() }
-        .onDisappear { stopRecording() }
-        // 錄到一半切去別的 App：要停下來，不然原本的快捷鍵一直是放掉的，按了沒反應
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stopRecording() }
     }
 
     private var polishDetail: String {
@@ -279,58 +235,6 @@ struct DictationSettingsView: View {
         panel.message = MeetingLanguage.ui(zh: "選台灣版模型的 zip 或資料夾", en: "Choose the Taiwan model's zip or folder")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         taiwanModel.importModel(from: url)
-    }
-
-    /// 錄新的快捷鍵：先放掉目前的（不然按下去會直接開始聽），按 Esc 取消。
-    /// 不能用的按法（單獨一個鍵、只按修飾鍵、被系統或別的 App 先收走）都要說明，不能沒反應
-    private func startRecording() {
-        recording = true
-        recordHint = nil
-        held = HeldModifiers()
-        DictationHotKey.shared.register(nil)
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
-            if event.type == .flagsChanged {
-                switch held.change(to: DictationShortcut.heldLabel(event.modifierFlags), keyCode: UInt32(event.keyCode)) {
-                case .solo(let key):
-                    storedHotKey = DictationShortcut(solo: key).stored
-                    stopRecording()
-                case .unusable(let label): recordHint = DictationShortcut.modifierOnlyHint(label)
-                case nil: break
-                }
-                return event
-            }
-            if event.keyCode == 53 {   // Esc
-                stopRecording()
-                return nil
-            }
-            held.key()
-            guard let shortcut = DictationShortcut.from(event) else {
-                recordHint = DictationShortcut.needsModifierHint(event)
-                return nil
-            }
-            storedHotKey = shortcut.stored
-            stopRecording()
-            return nil
-        }
-    }
-
-    private func stopRecording() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-        guard recording else { return }
-        recording = false
-        recordHint = nil
-        held = HeldModifiers()
-        DictationController.shared.applySettings()
-        refreshHotKeyStatus()
-    }
-
-    private func refreshHotKeyStatus() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            // 單獨的修飾鍵沒登記到只會是缺輔助使用權限，另外說明
-            hotKeyFailed = DictationSettings.enabled && DictationSettings.shortcut != nil && DictationSettings.shortcut?.solo == nil
-                && !DictationHotKey.shared.isRegistered
-        }
     }
 }
 

@@ -29,6 +29,9 @@ struct DictationShortcut: Equatable {
         self.init(keyCode: code, modifiers: mods, keyLabel: String(parts[2]))
     }
 
+    /// 按的是同一組（顯示的鍵名不算）
+    func sameKeys(as other: DictationShortcut) -> Bool { keyCode == other.keyCode && modifiers == other.modifiers }
+
     /// 「⌃⌥Space」「右 ⌥」
     var display: String {
         if let solo { return solo.display }
@@ -124,6 +127,9 @@ struct HeldModifiers: Equatable {
     }
 }
 
+/// 兩顆快捷鍵：平常的，和說完翻成外語再打的（§2）。rawValue 是 Carbon 的編號（2 是 Esc）
+enum DictationKey: UInt32, CaseIterable { case main = 1, translate = 3 }
+
 /// 語音輸入的全域快捷鍵：按下、放開都要（按住說話），所以自己裝一個 Carbon 事件處理，簽名 'SUIK'，
 /// 跟拾音的 GlobalHotKey（'SHYI'）分開。聽的時候另外暫時註冊 Esc 取消。用 Carbon，不需要輔助使用權限；
 /// 單獨的右 ⌥、右 ⌘ Carbon 認不得，交給 ModifierKeyMonitor（要輔助使用權限）。
@@ -131,61 +137,62 @@ struct HeldModifiers: Equatable {
 final class DictationHotKey {
     static let shared = DictationHotKey()
     static let signature: OSType = 0x5355_494B   // 'SUIK'
-    private static let mainID: UInt32 = 1
     private static let escapeID: UInt32 = 2
 
-    var onDown: (() -> Void)?
-    var onUp: (() -> Void)?
+    var onDown: ((DictationKey) -> Void)?
+    var onUp: ((DictationKey) -> Void)?
     var onEscape: (() -> Void)?
-    /// 最近一次註冊的結果；被其他 app 佔用時不是 noErr
-    private(set) var status: OSStatus = noErr
-    private(set) var current: DictationShortcut?
 
-    private var mainRef: EventHotKeyRef?
-    private var modifierMonitor: ModifierKeyMonitor?
+    private struct Slot {
+        var shortcut: DictationShortcut
+        /// 最近一次註冊的結果；被其他 app 佔用時不是 noErr
+        var status: OSStatus = noErr
+        var ref: EventHotKeyRef?
+        var monitor: ModifierKeyMonitor?
+    }
+    private var slots: [DictationKey: Slot] = [:]
     private var escapeRef: EventHotKeyRef?
     private var handler: EventHandlerRef?
 
     /// 單獨的修飾鍵還沒有輔助使用權限時是 false，允許後自動變 true
-    var isRegistered: Bool { mainRef != nil || modifierMonitor?.isActive == true }
+    func isRegistered(_ key: DictationKey = .main) -> Bool { slots[key]?.ref != nil || slots[key]?.monitor?.isActive == true }
+    func current(_ key: DictationKey = .main) -> DictationShortcut? { slots[key]?.shortcut }
+    func status(_ key: DictationKey = .main) -> OSStatus { slots[key]?.status ?? noErr }
 
     #if DEBUG
     /// 驗證用（dictatekeys 指令）：只記下收到的按下、放開，不開麥克風；nil 是照常
     var debugEvents: [String]?
     #endif
 
-    private func handleModifier(_ action: ModifierTrigger.Action) {
+    private func handleModifier(_ action: ModifierTrigger.Action, _ key: DictationKey) {
         #if DEBUG
-        if debugEvents != nil { debugEvents?.append("\(action)"); return }
+        if debugEvents != nil { debugEvents?.append(key == .main ? "\(action)" : "translate \(action)"); return }
         #endif
         switch action {
-        case .down: onDown?()
-        case .up: onUp?()
+        case .down: onDown?(key)
+        case .up: onUp?(key)
         case .chord: onEscape?()   // 其實是在按一般的組合鍵，或按了 Esc：什麼都不打
         }
     }
 
-    func register(_ shortcut: DictationShortcut?) {
-        unregisterMain()
-        current = shortcut
-        guard let shortcut else { status = noErr; return }
-        if let solo = shortcut.solo {
-            status = noErr
-            modifierMonitor = ModifierKeyMonitor(key: solo) { [weak self] in self?.handleModifier($0) }
-            return
+    /// 登記一顆（nil 是放掉）；原本登記的先放掉
+    func register(_ shortcut: DictationShortcut?, for key: DictationKey = .main) {
+        if let old = slots.removeValue(forKey: key) {
+            if let ref = old.ref { UnregisterEventHotKey(ref) }
+            old.monitor?.stop()
         }
-        installHandler()
-        var ref: EventHotKeyRef?
-        status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, EventHotKeyID(signature: Self.signature, id: Self.mainID),
-                                     GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
-        if status == noErr { mainRef = ref } else { log.error("dictation hot key registration failed: \(self.status)") }
-    }
-
-    func unregisterMain() {
-        if let mainRef { UnregisterEventHotKey(mainRef) }
-        mainRef = nil
-        modifierMonitor?.stop()
-        modifierMonitor = nil
+        guard let shortcut else { return }
+        var slot = Slot(shortcut: shortcut)
+        if let solo = shortcut.solo {
+            slot.monitor = ModifierKeyMonitor(key: solo) { [weak self] in self?.handleModifier($0, key) }
+        } else {
+            installHandler()
+            var ref: EventHotKeyRef?
+            slot.status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, EventHotKeyID(signature: Self.signature, id: key.rawValue),
+                                              GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
+            if slot.status == noErr { slot.ref = ref } else { log.error("dictation hot key registration failed: \(slot.status)") }
+        }
+        slots[key] = slot
     }
 
     /// 聽的時候才佔用 Esc（不聽的時候 Esc 照常給其他 app）
@@ -217,10 +224,8 @@ final class DictationHotKey {
                 let keys = DictationHotKey.shared
                 if id == DictationHotKey.escapeID {
                     if pressed { keys.onEscape?() }
-                } else if pressed {
-                    keys.onDown?()
-                } else {
-                    keys.onUp?()
+                } else if let key = DictationKey(rawValue: id) {
+                    if pressed { keys.onDown?(key) } else { keys.onUp?(key) }
                 }
             }
             return noErr

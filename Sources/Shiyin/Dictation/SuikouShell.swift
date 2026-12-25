@@ -88,6 +88,8 @@ struct DictationMenuSection: View {
     @AppStorage(DictationSettings.enabledKey) private var enabled = false
     @AppStorage(DictationSettings.hotKeyKey) private var storedHotKey = DictationShortcut.default.stored
     @AppStorage(DictationSettings.outputLanguageKey) private var outputLanguage = ""
+    @AppStorage(DictationSettings.translateHotKeyKey) private var translateHotKey = ""
+    @AppStorage(DictationSettings.translateLanguageKey) private var translateLanguage = ""   // 換語言時跟著重畫
     @Environment(\.openWindow) private var openWindow
     let controller = DictationController.shared
 
@@ -97,16 +99,17 @@ struct DictationMenuSection: View {
                 Circle().fill(dotColor).frame(width: 8, height: 8)
                 Text(MeetingLanguage.ui(zh: "語音輸入", en: "Dictation")).font(.headline)
                 Spacer()
-                if enabled, let shortcut = DictationSettings.shortcut {
-                    Text(shortcut.display)
-                        .font(.system(.callout, design: .rounded))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6).padding(.vertical, 1)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(SuikouPalette.hairline))
-                }
+                if enabled, let shortcut = DictationSettings.shortcut { keyCap(shortcut) }
             }
             Text(statusText).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if enabled {
+                if !translateHotKey.isEmpty, let shortcut = DictationSettings.translateShortcut, let target = DictationSettings.translateLanguage {
+                    HStack {
+                        Text(MeetingLanguage.ui(zh: "說完打成\(target.uiName)", en: "Speak, type \(target.uiName)")).font(.callout)
+                        Spacer()
+                        keyCap(shortcut)
+                    }
+                }
                 // 常換的放這裡：說中文打英文，打完改回來
                 Picker(MeetingLanguage.ui(zh: "打出", en: "Type in"), selection: $outputLanguage) { DictationOutputChoices() }
                     .pickerStyle(.menu)
@@ -136,6 +139,14 @@ struct DictationMenuSection: View {
                     .foregroundStyle(SuikouPalette.clay)
             }
         }
+    }
+
+    private func keyCap(_ shortcut: DictationShortcut) -> some View {
+        Text(shortcut.display)
+            .font(.system(.callout, design: .rounded))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .background(RoundedRectangle(cornerRadius: 5).fill(SuikouPalette.hairline))
     }
 
     private var dotColor: Color {

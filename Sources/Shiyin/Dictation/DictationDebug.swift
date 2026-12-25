@@ -2,10 +2,11 @@
 import AppKit
 
 /// 語音輸入的驗證指令（docs/dictation.md §10），由 DebugControl 轉過來：
-/// - dictate start|stop|cancel|down|up：等於按下、放開（或點一下）快捷鍵；start/stop 是點一下開始、再按一下結束
+/// - dictate start|stop|cancel|down|up [translate]：等於按下、放開（或點一下）快捷鍵；start/stop 是點一下開始、再按一下結束；
+///   translate 是翻譯用的那顆
 /// - dictatefile <wav> <輸出.json> [--paste] [speed=<倍速>]：音檔當麥克風跑完整流程；預設不貼，把結果寫進輸出
 /// - dictatestate <輸出.json>：目前狀態
-/// - dictatekeys on|off：on 時單獨的右 ⌥、右 ⌘ 只記下 down／up／chord（看 dictatestate 的 keyEvents），不開麥克風
+/// - dictatekeys on|off：on 時單獨的右 ⌥、右 ⌘ 只記下 down／up／chord（翻譯那顆前面多「translate 」）（看 dictatestate 的 keyEvents），不開麥克風
 /// - dictateterms <詞,詞,…>|off：驗證用的詞彙表，加在使用者的詞彙表後面（不寫進資料庫）
 /// - dictatellm <記錄.json> <回覆>|off：假 AI（潤飾、改寫都用它）：把送出去的提示詞寫進記錄，回固定的字
 /// - dictatemodel <模型資料夾>|system|off：驗證用，台灣版辨識改用這個資料夾（system＝強制系統辨識；off＝照設定）
@@ -13,19 +14,21 @@ import AppKit
 /// - dictatelive <輸出.json>：開會即時逐字稿的每一句，系統辨識與台灣版各自的字、有沒有採用、花多久；寫完清掉
 /// - dictatefile 的輸出另有計時（毫秒）：finishMs 放開到系統辨識收尾、taiwanMs 台灣版辨識本身、taiwanWaitMs 收尾後還等台灣版多久、
 ///   taiwanEarly 是否用了放開時提早算的那份、deliverMs 放開到交出結果、recordMs 記進紀錄；--paste 時在 timing 裡，另有 insertMs 貼上
-/// - dictatefile 另可加 select=<選取的文字>（當成有選字，走改寫）、app=<bundle id>（當成前景 App，依 App 調語氣）
+/// - dictatefile 另可加 select=<選取的文字>（當成有選字，走改寫）、app=<bundle id>（當成前景 App，依 App 調語氣）、
+///   key=translate（當成按翻譯用的快捷鍵）
 @MainActor
 enum DictationDebug {
     static func handle(_ args: [String]) {
         let controller = DictationController.shared
         switch args[0] {
         case "dictate":
+            let key: DictationKey = args.last == "translate" ? .translate : .main
             switch args.count > 1 ? args[1] : "" {
-            case "start": controller.keyDown(); controller.keyUp()   // 點一下：持續聽
-            case "stop": controller.keyDown()
+            case "start": controller.keyDown(key); controller.keyUp(key)   // 點一下：持續聽
+            case "stop": controller.keyDown(key)
             case "cancel": controller.cancel()
-            case "down": controller.keyDown()
-            case "up": controller.keyUp()
+            case "down": controller.keyDown(key)
+            case "up": controller.keyUp(key)
             default: break
             }
         case "dictatefile":
@@ -51,7 +54,7 @@ enum DictationDebug {
                 write(info, to: out)
                 DictationController.shared.resultSink = nil
             }
-            controller.start(source: source)
+            controller.start(source: source, translating: args.contains("key=translate"))
             if controller.phase == .idle {
                 controller.resultSink = nil
                 write(["error": controller.notice ?? "not started"], to: out)

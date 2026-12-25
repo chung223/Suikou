@@ -14,6 +14,8 @@ enum DictationSettings {
     static let taiwanModelKey = "dictationTaiwanModel"
     static let polishEngineKey = "dictationPolishEngine"
     static let outputLanguageKey = "dictationOutputLanguage"
+    static let translateHotKeyKey = "dictationTranslateHotKey"
+    static let translateLanguageKey = "dictationTranslateLanguage"
 
     private static var d: UserDefaults { .standard }
 
@@ -22,6 +24,13 @@ enum DictationSettings {
     static var shortcut: DictationShortcut? {
         guard let stored = d.string(forKey: hotKeyKey) else { return .default }
         return stored.isEmpty ? nil : DictationShortcut(stored: stored) ?? .default
+    }
+
+    /// 翻譯用的快捷鍵（§2）：沒設過、清掉、跟平常那顆一樣都是 nil
+    static var translateShortcut: DictationShortcut? {
+        guard let stored = d.string(forKey: translateHotKeyKey), let shortcut = DictationShortcut(stored: stored) else { return nil }
+        if let main = Self.shortcut, main.sameKeys(as: shortcut) { return nil }
+        return shortcut
     }
 
     /// 照詞彙表修專有名詞（ChineseTermFix）與中英夾雜的英文詞（EnglishTermFix）：沒設過就開
@@ -47,6 +56,13 @@ enum DictationSettings {
     /// 翻成哪種語言再打（§5）；nil 是照說的話打
     static var outputLanguage: AITranslateTarget? {
         d.string(forKey: outputLanguageKey).flatMap(AITranslateTarget.init)
+    }
+    /// 按翻譯那顆快捷鍵時翻成哪種語言：沒選過用清單第一個（說中文時是英文）
+    @MainActor static var translateLanguage: AITranslateTarget? {
+        pickTranslateLanguage(d.string(forKey: translateLanguageKey), from: AITranslateTarget.choices(for: AppSettings.defaultMeetingLanguage))
+    }
+    static func pickTranslateLanguage(_ stored: String?, from choices: [AITranslateTarget]) -> AITranslateTarget? {
+        choices.first { $0.rawValue == stored } ?? choices.first
     }
 }
 
@@ -88,6 +104,10 @@ final class DictationController {
     private var limitTask: Task<Void, Never>?
     private var noticeTask: Task<Void, Never>?
     private var pressedAt: Date?
+    /// 這次是按哪一顆開始的：另一顆的放開不算
+    private var pressedKey = DictationKey.main
+    /// 這次要翻成哪種語言再打（開始聽的時候決定）；nil 是照說的話打
+    private(set) var outputTarget: AITranslateTarget?
     private var language: MeetingLanguage = .systemDefault
     /// 按下快捷鍵時選取的文字：有的話說的話是修改要求（§5 選一段字、用說的改）
     private(set) var editTarget: String?
@@ -121,8 +141,8 @@ final class DictationController {
     // MARK: 安裝、設定
 
     func install() {
-        DictationHotKey.shared.onDown = { [weak self] in self?.keyDown() }
-        DictationHotKey.shared.onUp = { [weak self] in self?.keyUp() }
+        DictationHotKey.shared.onDown = { [weak self] in self?.keyDown($0) }
+        DictationHotKey.shared.onUp = { [weak self] in self?.keyUp($0) }
         DictationHotKey.shared.onEscape = { [weak self] in self?.cancel() }
         DictationPanel.shared.install(self)
         applySettings()
@@ -134,9 +154,11 @@ final class DictationController {
 
     private var appliedEnabled: Bool?
     private var appliedShortcut: DictationShortcut??
+    private var appliedTranslateShortcut: DictationShortcut?
 
     private func applySettingsIfChanged() {
-        if appliedEnabled != DictationSettings.enabled || appliedShortcut != .some(DictationSettings.shortcut) { applySettings() }
+        if appliedEnabled != DictationSettings.enabled || appliedShortcut != .some(DictationSettings.shortcut)
+            || appliedTranslateShortcut != DictationSettings.translateShortcut { applySettings() }
     }
 
     /// 打開時登記快捷鍵，並先備好系統的辨識模型（第一次要下載）
@@ -144,14 +166,19 @@ final class DictationController {
         let enabled = DictationSettings.enabled
         let shortcut = DictationSettings.shortcut
         appliedEnabled = enabled
+        let translateShortcut = DictationSettings.translateShortcut
         appliedShortcut = .some(shortcut)
+        appliedTranslateShortcut = translateShortcut
         if enabled {
+            // 兩顆對調時，先放掉再登記才不會說被佔用
+            DictationHotKey.shared.register(nil, for: .translate)
             DictationHotKey.shared.register(shortcut)
+            DictationHotKey.shared.register(translateShortcut, for: .translate)
             let language = AppSettings.defaultMeetingLanguage
             Task { try? await LiveTranscriber.ensureAssets(language) }
             warmTables()
         } else {
-            DictationHotKey.shared.register(nil)
+            for key in DictationKey.allCases { DictationHotKey.shared.register(nil, for: key) }
             if phase == .listening { cancel() }
         }
     }
@@ -175,20 +202,21 @@ final class DictationController {
 
     // MARK: 快捷鍵
 
-    func keyDown() {
+    func keyDown(_ key: DictationKey = .main) {
         switch phase {
         case .idle:
             pressedAt = Date()
-            start()
-        case .listening where tapMode:
+            pressedKey = key
+            start(translating: key == .translate)
+        case .listening where tapMode:   // 哪一顆都能結束；要不要翻譯看開始的那一顆
             stop()
         default:
             break   // 收尾、潤飾中：忽略，不排隊
         }
     }
 
-    func keyUp() {
-        guard phase == .listening, let pressedAt else { return }
+    func keyUp(_ key: DictationKey = .main) {
+        guard phase == .listening, key == pressedKey, let pressedAt else { return }
         self.pressedAt = nil
         if Date().timeIntervalSince(pressedAt) < Self.tapThreshold {
             tapMode = true
@@ -199,8 +227,8 @@ final class DictationController {
 
     // MARK: 開始、結束、取消
 
-    /// source：驗證用的音檔；平常是設定裡選的麥克風
-    func start(source: (any MicrophoneInput)? = nil) {
+    /// source：驗證用的音檔；平常是設定裡選的麥克風。translating：按的是翻譯用的快捷鍵
+    func start(source: (any MicrophoneInput)? = nil, translating: Bool = false) {
         guard phase == .idle else { return }
         if AppModel.shared.recorder.isRecording {
             show(MeetingLanguage.ui(zh: "錄音中，語音輸入先暫停", en: "Recording a meeting, dictation is paused"))
@@ -217,6 +245,7 @@ final class DictationController {
         notice = nil
         noticeNeedsTrust = false
         language = AppSettings.defaultMeetingLanguage
+        outputTarget = translating ? DictationSettings.translateLanguage : DictationSettings.outputLanguage
 
         // 先開麥克風，再讀選取的文字（輔助使用最多等 0.3 秒）與 Keychain：這段時間說的話才不會漏掉。
         // 收到的聲音先存在 bridge，辨識器好了一起送；膠囊要等 editTarget 決定後才切到「聽」，顯示的字不會閃
@@ -238,12 +267,13 @@ final class DictationController {
 
         targetApp = AppTone.frontmost()
         editTarget = nil
-        if DictationSettings.voiceEdit, DictationEditor.isAvailable,
+        // 按翻譯的那顆就是要打外語：有選字也不當成修改要求，翻好直接取代選取的字
+        if !translating, DictationSettings.voiceEdit, DictationEditor.isAvailable,
            let selection = TextInserter.selectedText(), selection.count <= DictationEditor.maxSelection {
             editTarget = selection
         }
         #if DEBUG
-        if let debugSelection { editTarget = debugSelection }
+        if let debugSelection, !translating { editTarget = debugSelection }
         if let debugApp { targetApp = debugApp }
         #endif
 
@@ -463,7 +493,7 @@ final class DictationController {
         #if DEBUG
         debugASR["polishMs"] = Self.ms(since: polishBegan)
         #endif
-        if let target = DictationSettings.outputLanguage {
+        if let target = outputTarget {
             phase = .polishing
             #if DEBUG
             let translateBegan = Date()
@@ -622,8 +652,12 @@ final class DictationController {
     var debugState: [String: Any] {
         ["phase": phase.rawValue, "tapMode": tapMode, "text": text, "lastResult": lastResult ?? NSNull(),
          "notice": notice ?? NSNull(), "trusted": TextInserter.isTrusted, "enabled": DictationSettings.enabled,
-         "hotKey": DictationHotKey.shared.current?.display ?? NSNull(), "hotKeyRegistered": DictationHotKey.shared.isRegistered,
-         "hotKeyStatus": Int(DictationHotKey.shared.status), "polish": DictationSettings.polish,
+         "hotKey": DictationHotKey.shared.current()?.display ?? NSNull(), "hotKeyRegistered": DictationHotKey.shared.isRegistered(),
+         "hotKeyStatus": Int(DictationHotKey.shared.status()),
+         "translateHotKey": DictationHotKey.shared.current(.translate)?.display ?? NSNull(),
+         "translateHotKeyRegistered": DictationHotKey.shared.isRegistered(.translate),
+         "translateLanguage": DictationSettings.translateLanguage?.rawValue ?? NSNull(), "outputTarget": outputTarget?.rawValue ?? NSNull(),
+         "polish": DictationSettings.polish,
          "polishUnavailable": DictationPolisher.unavailableReason ?? NSNull(), "problemCount": problemCount,
          "polishEngine": DictationPolisher.engine?.rawValue ?? NSNull(), "outputLanguage": DictationSettings.outputLanguage?.rawValue ?? NSNull(),
          "editing": editTarget != nil, "taiwanModel": taiwanModelState]

@@ -27,6 +27,47 @@ final class DictationShortcutTests: XCTestCase {
         XCTAssertNil(DictationShortcut(keyCode: 2, modifiers: 0, keyLabel: "D").solo)
     }
 
+    /// 翻譯用的那顆：沒設過沒有作用；跟平常那顆一樣也沒有作用（顯示的鍵名不算）
+    func testTranslateShortcut() {
+        let d = UserDefaults.standard
+        let keys = [DictationSettings.hotKeyKey, DictationSettings.translateHotKeyKey]
+        let saved = keys.map { d.string(forKey: $0) }
+        defer { for (key, value) in zip(keys, saved) { d.set(value, forKey: key) } }
+        d.set(DictationShortcut(solo: .rightCommand).stored, forKey: DictationSettings.hotKeyKey)
+        d.removeObject(forKey: DictationSettings.translateHotKeyKey)
+        XCTAssertNil(DictationSettings.translateShortcut)
+        d.set("", forKey: DictationSettings.translateHotKeyKey)
+        XCTAssertNil(DictationSettings.translateShortcut)
+        d.set(DictationShortcut(solo: .rightOption).stored, forKey: DictationSettings.translateHotKeyKey)
+        XCTAssertEqual(DictationSettings.translateShortcut?.solo, .rightOption)
+        d.set("54:0:別的名字", forKey: DictationSettings.translateHotKeyKey)
+        XCTAssertNil(DictationSettings.translateShortcut)
+        d.set("", forKey: DictationSettings.hotKeyKey)   // 平常的清掉，只用翻譯的也可以
+        XCTAssertEqual(DictationSettings.translateShortcut?.solo, .rightCommand)
+    }
+
+    func testTranslateLanguagePick() {
+        let choices: [AITranslateTarget] = [.english, .japanese]
+        XCTAssertEqual(DictationSettings.pickTranslateLanguage(nil, from: choices), .english)
+        XCTAssertEqual(DictationSettings.pickTranslateLanguage("ja", from: choices), .japanese)
+        XCTAssertEqual(DictationSettings.pickTranslateLanguage("ko", from: choices), .english)   // 說的語言換了，原本選的不在清單裡
+        XCTAssertNil(DictationSettings.pickTranslateLanguage("en", from: []))
+    }
+
+    /// 右 ⌘、右 ⌥ 兩顆同時在聽：按一顆，另一顆不能跟著動；先按著一顆再按另一顆，第一顆當組合鍵取消，第二顆不開始
+    func testTwoSoloKeysDoNotInterfere() {
+        var command = ModifierTrigger(key: .rightCommand), option = ModifierTrigger(key: .rightOption)
+        let cmdDown = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.command.rawValue | SoloModifier.rightCommand.deviceBit)
+        let bothDown = NSEvent.ModifierFlags(rawValue: cmdDown.rawValue | NSEvent.ModifierFlags.option.rawValue | SoloModifier.rightOption.deviceBit)
+        XCTAssertEqual(command.flagsChanged(keyCode: 54, flags: cmdDown, at: 0), .down)
+        XCTAssertNil(option.flagsChanged(keyCode: 54, flags: cmdDown, at: 0))
+        XCTAssertEqual(command.flagsChanged(keyCode: 61, flags: bothDown, at: 0.2), .chord)
+        XCTAssertNil(option.flagsChanged(keyCode: 61, flags: bothDown, at: 0.2))
+        XCTAssertNil(option.flagsChanged(keyCode: 61, flags: cmdDown, at: 0.4))
+        XCTAssertNil(command.flagsChanged(keyCode: 54, flags: [], at: 0.6))
+        XCTAssertNil(option.flagsChanged(keyCode: 54, flags: [], at: 0.6))
+    }
+
     func testRecordingModifiers() {
         var held = HeldModifiers()
         // 右 ⌥、右 ⌘ 單獨可以；左 ⌥、fn 不行
