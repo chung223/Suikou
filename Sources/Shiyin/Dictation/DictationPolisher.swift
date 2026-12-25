@@ -1,8 +1,42 @@
 import Foundation
 
-/// 語音輸入的 AI 潤飾（docs/dictation.md §5）：只用使用者自己的 API 金鑰，6 秒逾時、不重試，失敗就用原文。
+/// 語音輸入的 AI 潤飾（docs/dictation.md §5）：在這台 Mac 上做（LocalPolisher，Apple 智慧），或用使用者自己的 API 金鑰。
+/// 用 API 時 6 秒逾時、不重試，失敗就用原文。
 @MainActor
 enum DictationPolisher {
+    enum Engine: String { case local, api }
+
+    /// 這次潤飾用哪一種；nil 是兩種都不能用。兩種都能用時照設定，沒選過就用 API（原本就設定好的人不變）
+    static var engine: Engine? {
+        #if DEBUG
+        if debugGenerate != nil { return .api }   // 驗證用的假 AI
+        #endif
+        return pick(api: apiProblem == nil, local: AppleModel.status == .ready, stored: DictationSettings.polishEngine)
+    }
+
+    /// 兩種都能用：設定頁才出現選單
+    static var canChooseEngine: Bool { apiProblem == nil && AppleModel.status == .ready }
+
+    nonisolated static func pick(api: Bool, local: Bool, stored: Engine?) -> Engine? {
+        switch (api, local) {
+        case (true, true): stored ?? .api
+        case (true, false): .api
+        case (false, true): .local
+        case (false, false): nil
+        }
+    }
+
+    /// 在這台 Mac 上潤飾（只有中文）。一定有字可以打：沒整理好時是固定規則整理過的，problem 說明原因
+    static func polishLocally(_ text: String, language: MeetingLanguage) async -> LocalPolisher.Result {
+        // 提示詞與把關都是繁體的：簡體先轉成繁體，整理完再轉回去
+        let input = AppSettings.simplifiedChinese(for: language) ? ChineseScript.toTaiwan(text) : text
+        var result = await LocalPolisher.polish(input) { try await AppleModel.respond($0, instructions: $1) }
+        // 模型修同音字時可能把詞彙表的詞又改錯：再照詞彙表修一次
+        if DictationSettings.fixTerms { result.text = ChineseTermFix.apply(result.text, terms: glossary).text }
+        result.text = AppSettings.script(result.text, for: language)
+        return result
+    }
+
     /// 會用 API、夠快的整理工具；命令列工具（claude、codex、agy）每次開程序太慢，公司伺服器、拾音雲端不用
     static let apiProviders: Set<LLMProvider> = [.anthropic, .openai, .gemini, .openaiCompatible]
     static let timeout: Duration = .seconds(6)
@@ -11,6 +45,20 @@ enum DictationPolisher {
 
     /// 不能潤飾的原因（設定頁顯示）；nil 是可以
     static var unavailableReason: String? {
+        guard engine == nil else { return nil }
+        switch AppleModel.status {
+        case .off:
+            return MeetingLanguage.ui(zh: "在系統設定打開「Apple Intelligence」就能用，不用 API 金鑰。",
+                                      en: "Turn on Apple Intelligence in System Settings to use this. No API key needed.")
+        case .preparing:
+            return MeetingLanguage.ui(zh: "macOS 還在下載 Apple Intelligence，下載好就能用。",
+                                      en: "macOS is still downloading Apple Intelligence. This will work once it's done.")
+        case .ready, .unsupported: return apiProblem
+        }
+    }
+
+    /// 不能用自己的 API 金鑰潤飾的原因
+    private static var apiProblem: String? {
         let provider = AppSettings.provider
         let slow = MeetingLanguage.ui(zh: "潤飾要用自己的 API 金鑰（命令列工具太慢）。可以在「整理工具」改成 Anthropic、OpenAI、Gemini 或相容 API。",
                                       en: "Polishing needs your own API key (command-line tools are too slow). Switch the summarizer to Anthropic, OpenAI, Gemini or a compatible API.")

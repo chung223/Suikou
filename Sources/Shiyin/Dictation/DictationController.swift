@@ -12,6 +12,8 @@ enum DictationSettings {
     static let appToneKey = "dictationAppTone"
     static let historyKey = "dictationHistory"
     static let taiwanModelKey = "dictationTaiwanModel"
+    static let polishEngineKey = "dictationPolishEngine"
+    static let outputLanguageKey = "dictationOutputLanguage"
 
     private static var d: UserDefaults { .standard }
 
@@ -36,11 +38,15 @@ enum DictationSettings {
 
     /// 沒設過：能潤飾就開（§5）
     @MainActor static var polish: Bool {
-        var available = DictationPolisher.isAvailable
-        #if DEBUG
-        if DictationPolisher.debugGenerate != nil { available = true }   // 驗證用的假 AI
-        #endif
-        return (d.object(forKey: polishKey) as? Bool ?? true) && available
+        (d.object(forKey: polishKey) as? Bool ?? true) && DictationPolisher.isAvailable
+    }
+    /// 潤飾在這台 Mac 上做還是用 API：兩種都能用時才看這個，沒選過是 nil
+    static var polishEngine: DictationPolisher.Engine? {
+        d.string(forKey: polishEngineKey).flatMap(DictationPolisher.Engine.init)
+    }
+    /// 翻成哪種語言再打（§5）；nil 是照說的話打
+    static var outputLanguage: AITranslateTarget? {
+        d.string(forKey: outputLanguageKey).flatMap(AITranslateTarget.init)
     }
 }
 
@@ -247,6 +253,8 @@ final class DictationController {
         }
         mic = input
         phase = .listening
+        // 說話的時候先把潤飾的模型備好，放開就能用
+        if editTarget == nil, language == .zh, DictationSettings.polish, DictationPolisher.engine == .local { AppleModel.prewarm() }
         DictationHotKey.shared.setEscapeEnabled(true)
 
         let live = LiveTranscriber(language: language)
@@ -424,15 +432,53 @@ final class DictationController {
             await deliverEdit(of: target, instruction: result)
             return
         }
-        var polishFailed = false
-        if DictationSettings.polish, raw.count >= DictationPolisher.minLength {
+        // 潤飾、翻譯沒做成時要說的話；problem 是左右搖一下的那種
+        var trouble: (text: String, problem: Bool)?
+        #if DEBUG
+        let polishBegan = Date()
+        #endif
+        switch DictationSettings.polish ? DictationPolisher.engine : nil {
+        case .local where language == .zh:
+            phase = .polishing
+            let polished = await DictationPolisher.polishLocally(result, language: language)
+            result = polished.text
+            if let problem = polished.problem {
+                log.info("dictation local polish: \(problem.rawValue, privacy: .public)")
+                trouble = (problem == .tooLong ? MeetingLanguage.ui(zh: "這段太長，只做了簡單整理", en: "Too long to polish, only tidied up")
+                                               : MeetingLanguage.ui(zh: "沒潤飾好，只做了簡單整理", en: "Couldn't polish it, only tidied up"), false)
+            }
+            #if DEBUG
+            debugASR["polish"] = polished.problem?.rawValue ?? "ok"
+            #endif
+        case .api where raw.count >= DictationPolisher.minLength:
             phase = .polishing
             do {
                 result = try await DictationPolisher.polish(result, language: language, app: targetApp)
             } catch {
                 log.error("dictation polish failed: \(error.localizedDescription, privacy: .public)")
-                polishFailed = true
+                trouble = (MeetingLanguage.ui(zh: "潤飾失敗，已輸入原文", en: "Polishing failed, typed the original text"), true)
             }
+        default: break
+        }
+        #if DEBUG
+        debugASR["polishMs"] = Self.ms(since: polishBegan)
+        #endif
+        if let target = DictationSettings.outputLanguage {
+            phase = .polishing
+            #if DEBUG
+            let translateBegan = Date()
+            #endif
+            do {
+                result = try await DictationTranslator.translate(result, from: language, to: target)
+            } catch {
+                log.error("dictation translate failed: \(String(describing: error), privacy: .public)")
+                trouble = (error as? DictationTranslator.Failure == .needsDownload
+                    ? MeetingLanguage.ui(zh: "\(target.uiName)還沒下載，已輸入原文", en: "\(target.uiName) isn't downloaded, typed the original text")
+                    : MeetingLanguage.ui(zh: "翻譯失敗，已輸入原文", en: "Translation failed, typed the original text"), true)
+            }
+            #if DEBUG
+            debugASR["translateMs"] = Self.ms(since: translateBegan)
+            #endif
         }
         lastResult = result
         #if DEBUG
@@ -457,8 +503,8 @@ final class DictationController {
         #endif
         if outcome == .copiedOnly {
             show(MeetingLanguage.ui(zh: "已複製，按 ⌘V 貼上", en: "Copied. Press ⌘V to paste."), needsTrust: true)
-        } else if polishFailed {
-            show(MeetingLanguage.ui(zh: "潤飾失敗，已輸入原文", en: "Polishing failed, typed the original text"), problem: true)
+        } else if let trouble {
+            show(trouble.text, problem: trouble.problem)
         }
     }
 
@@ -579,6 +625,7 @@ final class DictationController {
          "hotKey": DictationHotKey.shared.current?.display ?? NSNull(), "hotKeyRegistered": DictationHotKey.shared.isRegistered,
          "hotKeyStatus": Int(DictationHotKey.shared.status), "polish": DictationSettings.polish,
          "polishUnavailable": DictationPolisher.unavailableReason ?? NSNull(), "problemCount": problemCount,
+         "polishEngine": DictationPolisher.engine?.rawValue ?? NSNull(), "outputLanguage": DictationSettings.outputLanguage?.rawValue ?? NSNull(),
          "editing": editTarget != nil, "taiwanModel": taiwanModelState]
     }
 

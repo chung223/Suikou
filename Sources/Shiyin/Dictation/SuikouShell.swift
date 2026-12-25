@@ -87,6 +87,7 @@ struct SuikouPurposePage: View {
 struct DictationMenuSection: View {
     @AppStorage(DictationSettings.enabledKey) private var enabled = false
     @AppStorage(DictationSettings.hotKeyKey) private var storedHotKey = DictationShortcut.default.stored
+    @AppStorage(DictationSettings.outputLanguageKey) private var outputLanguage = ""
     @Environment(\.openWindow) private var openWindow
     let controller = DictationController.shared
 
@@ -106,6 +107,20 @@ struct DictationMenuSection: View {
             }
             Text(statusText).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if enabled {
+                // 常換的放這裡：說中文打英文，打完改回來
+                Picker(MeetingLanguage.ui(zh: "打出", en: "Type in"), selection: $outputLanguage) { DictationOutputChoices() }
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .onChange(of: outputLanguage) { _, _ in
+                        // 還沒下載的語言：帶去設定頁下載（那裡系統才跳得出詢問）
+                        guard let target = DictationSettings.outputLanguage else { return }
+                        Task {
+                            if await DictationTranslator.status(from: AppSettings.defaultMeetingLanguage, to: target) == .needsDownload {
+                                openWindow.settings(.dictation)
+                                NSApp.activate()
+                            }
+                        }
+                    }
                 Button(MeetingLanguage.ui(zh: "複製上一次語音輸入", en: "Copy last dictation")) { controller.copyLast() }
                     .buttonStyle(.plain)
                     .disabled(controller.lastResult == nil)

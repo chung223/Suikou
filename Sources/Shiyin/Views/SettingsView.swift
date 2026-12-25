@@ -97,7 +97,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: [String(localized: "讓 AI 工具讀取會議"), "MCP", "Claude Code", "Claude Desktop", "Codex"]
         case .enterprise: [String(localized: "網址"), String(localized: "登入"), String(localized: "企業伺服器"), String(localized: "拾音雲端"), String(localized: "方案"), String(localized: "登出")]
         case .status: [String(localized: "更新"), String(localized: "檢查更新"), String(localized: "目前版本"), String(localized: "環境檢查")]
-        case .dictation: ["語音輸入", "聽寫", "打字", "快捷鍵", "潤飾", "輔助使用", "dictation", "voice typing", "polish"]   // l10n-skip
+        case .dictation: ["語音輸入", "聽寫", "打字", "快捷鍵", "潤飾", "翻譯", "外語", "輔助使用", "dictation", "translate", "voice typing", "polish"]   // l10n-skip
         }
     }
 

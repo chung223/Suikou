@@ -61,10 +61,15 @@ cp "$ROOT/Resources/Suikou/English/english-words.txt" "$APP/Contents/Resources/e
   cat "$ROOT/Resources/Suikou/English/LICENSE-SCOWL.txt"
 } >> "$APP/Contents/Resources/ThirdPartyLicenses.txt"
 # 隨口膠囊邊框光的著色器（BorderBeam，見 Sources/Shiyin/Vendor/BorderBeam）：用 xcrun 編（不能加 -sdk macosx，加了會找不到 Metal 工具鏈）
-SHADER_TMP="$(mktemp -d)"
-xcrun metal -c -target air64-apple-macos26.0 "$ROOT/scripts/suikou/shaders/BorderBeam.metal" -o "$SHADER_TMP/BorderBeam.air"
-xcrun metallib "$SHADER_TMP/BorderBeam.air" -o "$APP/Contents/Resources/SuikouBeam.metallib"
-rm -rf "$SHADER_TMP"
+# 沒裝 Metal 工具鏈的電腦：SUIKOU_METALLIB 指到編好的那份（例如已安裝的隨口裡的 SuikouBeam.metallib；shaders/ 沒改過才能用）
+if [ -n "${SUIKOU_METALLIB:-}" ]; then
+  cp "$SUIKOU_METALLIB" "$APP/Contents/Resources/SuikouBeam.metallib"
+else
+  SHADER_TMP="$(mktemp -d)"
+  xcrun metal -c -target air64-apple-macos26.0 "$ROOT/scripts/suikou/shaders/BorderBeam.metal" -o "$SHADER_TMP/BorderBeam.air"
+  xcrun metallib "$SHADER_TMP/BorderBeam.air" -o "$APP/Contents/Resources/SuikouBeam.metallib"
+  rm -rf "$SHADER_TMP"
+fi
 # Sparkle（隨口的自動更新，docs/dictation.md §13）：動態 framework，裡面有 Autoupdate、Updater.app、XPC 服務；ditto 保留符號連結
 ditto "$BIN_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 # 錄音豆程式庫 OpenBeanKit（Apache-2.0，docs/dictation.md §14）

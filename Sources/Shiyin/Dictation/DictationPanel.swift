@@ -120,6 +120,9 @@ struct DictationCapsule: View {
             HStack(spacing: 10) {
                 Circle().fill(SuikouPalette.ember).frame(width: 8, height: 8)
                 LevelBar(controller: controller).frame(width: 46, height: 4)
+                if controller.editTarget == nil, let target = DictationSettings.outputLanguage {
+                    Text("→ " + target.uiName).font(.system(size: 12, weight: .semibold)).foregroundStyle(SuikouPalette.clay).fixedSize()
+                }
                 Text(listeningText)
                     .font(.system(size: 13))
                     .foregroundStyle(controller.text.isEmpty ? SuikouPalette.inkSoft : SuikouPalette.ink)

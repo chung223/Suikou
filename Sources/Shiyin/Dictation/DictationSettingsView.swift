@@ -7,6 +7,7 @@ struct DictationSettingsView: View {
     @AppStorage(DictationSettings.enabledKey) private var enabled = false
     @AppStorage(DictationSettings.hotKeyKey) private var storedHotKey = DictationShortcut.default.stored
     @AppStorage(DictationSettings.polishKey) private var polish = true
+    @AppStorage(DictationSettings.polishEngineKey) private var polishEngine = ""
     @AppStorage(DictationSettings.fixTermsKey) private var fixTerms = true
     @AppStorage(DictationSettings.voiceEditKey) private var voiceEdit = true
     @AppStorage(DictationSettings.appToneKey) private var appTone = true
@@ -25,6 +26,10 @@ struct DictationSettingsView: View {
 
     private var shortcut: DictationShortcut? { storedHotKey.isEmpty ? nil : DictationShortcut(stored: storedHotKey) ?? .default }
     private var polishReason: String? { DictationPolisher.unavailableReason }
+    /// 目前用哪一種潤飾（兩種都能用時照選的）
+    private var engine: DictationPolisher.Engine? {
+        DictationPolisher.canChooseEngine ? DictationPolisher.pick(api: true, local: true, stored: .init(rawValue: polishEngine)) : DictationPolisher.engine
+    }
     private var editReason: String? { DictationEditor.unavailableReason }
 
     var body: some View {
@@ -149,16 +154,29 @@ struct DictationSettingsView: View {
                                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
-                        Button(MeetingLanguage.ui(zh: "設定整理工具", en: "Set Up Summarizer")) { openWindow.settings(.provider) }
+                        switch AppleModel.status {
+                        case .off:
+                            Button(MeetingLanguage.ui(zh: "打開系統設定", en: "Open System Settings")) { AppleModel.openSystemSettings() }
+                        case .preparing: ProgressView().controlSize(.small)
+                        case .ready, .unsupported:
+                            Button(MeetingLanguage.ui(zh: "設定整理工具", en: "Set Up Summarizer")) { openWindow.settings(.provider) }
+                        }
                     }
                 } else {
                     Toggle(isOn: $polish) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(MeetingLanguage.ui(zh: "AI 潤飾", en: "AI polish"))
-                            Text(MeetingLanguage.ui(zh: "刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。",
-                                                    en: "Removes filler words, adds punctuation and fixes names using your glossary. Uses the AI service set under Summarizer; types the original if it takes over 6 seconds."))
+                            Text(polishDetail)
                                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
+                    }
+                    if DictationPolisher.canChooseEngine {
+                        Picker(MeetingLanguage.ui(zh: "潤飾用", en: "Polish with"),
+                               selection: Binding(get: { engine ?? .api }, set: { polishEngine = $0.rawValue })) {
+                            Text(MeetingLanguage.ui(zh: "這台電腦（不用上網）", en: "This Mac (no internet)")).tag(DictationPolisher.Engine.local)
+                            Text(MeetingLanguage.ui(zh: "「整理工具」的 AI 服務", en: "Your Summarizer service")).tag(DictationPolisher.Engine.api)
+                        }
+                        .disabled(!polish)
                     }
                 }
                 Toggle(isOn: Binding(get: { voiceEdit && editReason == nil }, set: { voiceEdit = $0 })) {
@@ -170,16 +188,18 @@ struct DictationSettingsView: View {
                     }
                 }
                 .disabled(editReason != nil)
-                Toggle(isOn: Binding(get: { appTone && polishReason == nil }, set: { appTone = $0 })) {
+                Toggle(isOn: Binding(get: { appTone && engine == .api }, set: { appTone = $0 })) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(MeetingLanguage.ui(zh: "看 App 調整語氣", en: "Match the tone to the app"))
-                        Text(polishReason != nil ? MeetingLanguage.ui(zh: "要先能用上面的「AI 潤飾」。", en: "Needs AI polish above.")
+                        Text(engine == nil ? MeetingLanguage.ui(zh: "要先能用上面的「AI 潤飾」。", en: "Needs AI polish above.")
+                             : engine == .local ? MeetingLanguage.ui(zh: "在這台電腦上潤飾時不調語氣，要在「整理工具」用自己的 API 金鑰才有。",
+                                                                     en: "Not available when polishing on this Mac. Needs your own API key under Summarizer.")
                              : MeetingLanguage.ui(zh: "潤飾時，在 LINE、Slack 這類聊天 App 保持口語，在郵件寫得正式，在文件用書面語，在終端機和寫程式的 App 保留原樣。",
                                                 en: "When polishing, keeps chat apps like LINE and Slack casual, makes email formal, uses written style in documents and leaves terminals and code editors as is."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .disabled(polishReason != nil)
+                .disabled(engine != .api)
                 Toggle(isOn: $fixTerms) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(MeetingLanguage.ui(zh: "照詞彙表修正專有名詞和英文詞", en: "Fix names and English words"))
@@ -190,6 +210,9 @@ struct DictationSettingsView: View {
                 }
             }
             .disabled(!enabled)
+
+            DictationTranslationSection()
+                .disabled(!enabled)
 
             Section {
                 Toggle(isOn: $keepHistory) {
@@ -232,6 +255,18 @@ struct DictationSettingsView: View {
         .onDisappear { stopRecording() }
         // 錄到一半切去別的 App：要停下來，不然原本的快捷鍵一直是放掉的，按了沒反應
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stopRecording() }
+    }
+
+    private var polishDetail: String {
+        guard engine == .local else {
+            return MeetingLanguage.ui(zh: "刪贅字、補標點、照詞彙表修正專有名詞。用「整理工具」設定的 AI 服務，6 秒內沒好就直接打原文。",
+                                      en: "Removes filler words, adds punctuation and fixes names using your glossary. Uses the AI service set under Summarizer; types the original if it takes over 6 seconds.")
+        }
+        if AppSettings.defaultMeetingLanguage != .zh {
+            return MeetingLanguage.ui(zh: "在這台電腦上潤飾目前只支援中文。", en: "Polishing on this Mac currently supports Chinese only.")
+        }
+        return MeetingLanguage.ui(zh: "刪贅字、補標點，說錯改口時只留後面的。在這台電腦上做，不用上網，也不用 API 金鑰。",
+                                  en: "Removes filler words, adds punctuation and keeps only your correction when you misspeak. Runs on this Mac: no internet, no API key.")
     }
 
     /// 選模型的 zip 或資料夾
