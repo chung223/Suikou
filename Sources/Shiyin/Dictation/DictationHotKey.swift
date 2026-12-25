@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// 語音輸入的快捷鍵（docs/dictation.md §2）：修飾鍵＋一個鍵，或單獨的右 ⌥、右 ⌘，存成「鍵碼:修飾鍵:顯示的鍵名」
+/// 語音輸入的快捷鍵（docs/dictation.md §2）：修飾鍵＋一個鍵，或單獨的右 ⌥、右 ⌘、fn，存成「鍵碼:修飾鍵:顯示的鍵名」
 struct DictationShortcut: Equatable {
     var keyCode: UInt32
     /// Carbon 的修飾鍵（cmdKey、optionKey、controlKey、shiftKey）
@@ -10,9 +10,9 @@ struct DictationShortcut: Equatable {
 
     static let `default` = DictationShortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), keyLabel: "Space")
 
-    init(solo: SoloModifier) { self.init(keyCode: solo.rawValue, modifiers: 0, keyLabel: solo == .rightOption ? "⌥" : "⌘") }
+    init(solo: SoloModifier) { self.init(keyCode: solo.rawValue, modifiers: 0, keyLabel: solo.label) }
 
-    /// 單獨一顆修飾鍵（右 ⌥、右 ⌘）；一般的組合是 nil
+    /// 單獨一顆修飾鍵（右 ⌥、右 ⌘、fn）；一般的組合是 nil
     var solo: SoloModifier? { modifiers == 0 ? SoloModifier(rawValue: keyCode) : nil }
 
     var stored: String { "\(keyCode):\(modifiers):\(keyLabel)" }
@@ -55,7 +55,7 @@ struct DictationShortcut: Equatable {
         return DictationShortcut(keyCode: UInt32(event.keyCode), modifiers: mods, keyLabel: label(for: event))
     }
 
-    /// 錄快捷鍵時正按著的修飾鍵：「⌃⌥」；fn 也算（按了要有反應，但不能當快捷鍵）
+    /// 錄快捷鍵時正按著的修飾鍵：「⌃⌥」；fn 也算（只能單獨用，不能跟別的鍵組合）
     static func heldLabel(_ flags: NSEvent.ModifierFlags) -> String {
         var text = ""
         if flags.contains(.function) { text += "fn" }
@@ -68,15 +68,15 @@ struct DictationShortcut: Equatable {
 
     /// 修飾鍵按了又放開、沒收到別的鍵：只按修飾鍵，或整組被系統、別的 App 先收走（這兩種在這裡分不出來）
     static func modifierOnlyHint(_ held: String) -> String {
-        MeetingLanguage.ui(zh: "只收到 \(held)。單獨一顆只能用右邊的 ⌥ 或 ⌘，其他要按住再加一個鍵，例如 ⌥D。如果有按別的鍵，就是這組已經被系統或其他 App 用掉了，換一組試試。",
-                           en: "Only \(held) was received. On its own, only the right ⌥ or right ⌘ works; hold others and press another key, for example ⌥D. If you did press another key, macOS or another app already uses that shortcut, so try a different one.")
+        MeetingLanguage.ui(zh: "只收到 \(held)。單獨一顆只能用 fn，或右邊的 ⌥、⌘，其他要按住再加一個鍵，例如 ⌥D。如果有按別的鍵，就是這組已經被系統或其他 App 用掉了，換一組試試。",
+                           en: "Only \(held) was received. On its own, only fn, the right ⌥ or the right ⌘ works; hold others and press another key, for example ⌥D. If you did press another key, macOS or another app already uses that shortcut, so try a different one.")
     }
 
     /// 單獨一個鍵（或只加 ⇧）
     static func needsModifierHint(_ event: NSEvent) -> String {
         let key = label(for: event)
-        return MeetingLanguage.ui(zh: "不能只用「\(key)」，要搭配 ⌃、⌥ 或 ⌘ 一起按，例如 ⌥D；或只按右邊的 ⌥、⌘。",
-                                  en: "\"\(key)\" can't be used on its own. Press it together with ⌃, ⌥ or ⌘, for example ⌥D, or use the right ⌥ or ⌘ alone.")
+        return MeetingLanguage.ui(zh: "不能只用「\(key)」，要搭配 ⌃、⌥ 或 ⌘ 一起按，例如 ⌥D；或只按 fn、右邊的 ⌥ 或 ⌘。",
+                                  en: "\"\(key)\" can't be used on its own. Press it together with ⌃, ⌥ or ⌘, for example ⌥D, or use fn, the right ⌥ or the right ⌘ alone.")
     }
 
     private static func label(for event: NSEvent) -> String {
@@ -98,7 +98,7 @@ struct DictationShortcut: Equatable {
 /// 錄快捷鍵時追蹤修飾鍵：全部放開、中間沒收到別的鍵，就回傳這次按了什麼
 struct HeldModifiers: Equatable {
     enum Released: Equatable {
-        /// 從頭到尾只按了右 ⌥ 或右 ⌘：可以當快捷鍵
+        /// 從頭到尾只按了右 ⌥、右 ⌘ 或 fn：可以當快捷鍵
         case solo(SoloModifier)
         /// 其他：按過最完整的那組（⌃⌥ 先後放開也是「⌃⌥」），不能用
         case unusable(String)
@@ -122,7 +122,7 @@ struct HeldModifiers: Equatable {
         }
         defer { most = ""; gotKey = false; keys = [] }
         guard !most.isEmpty, !gotKey else { return nil }
-        if keys.count == 1, let solo = keys.first.flatMap(SoloModifier.init(rawValue:)), !most.contains("fn") { return .solo(solo) }
+        if keys.count == 1, let solo = keys.first.flatMap(SoloModifier.init(rawValue:)), most.contains("fn") == (solo == .function) { return .solo(solo) }
         return .unusable(most)
     }
 }
@@ -132,7 +132,7 @@ enum DictationKey: UInt32, CaseIterable { case main = 1, translate = 3 }
 
 /// 語音輸入的全域快捷鍵：按下、放開都要（按住說話），所以自己裝一個 Carbon 事件處理，簽名 'SUIK'，
 /// 跟拾音的 GlobalHotKey（'SHYI'）分開。聽的時候另外暫時註冊 Esc 取消。用 Carbon，不需要輔助使用權限；
-/// 單獨的右 ⌥、右 ⌘ Carbon 認不得，交給 ModifierKeyMonitor（要輔助使用權限）。
+/// 單獨的右 ⌥、右 ⌘、fn Carbon 認不得，交給 ModifierKeyMonitor（要輔助使用權限）。
 @MainActor
 final class DictationHotKey {
     static let shared = DictationHotKey()

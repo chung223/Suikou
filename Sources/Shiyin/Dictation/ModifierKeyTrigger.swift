@@ -1,19 +1,57 @@
 import AppKit
 
-/// 可以單獨當快捷鍵的修飾鍵（docs/dictation.md §2）：只收右邊的 ⌥、⌘。單獨按不會打出字，左手常用的左邊那顆不會被佔用。
+/// 可以單獨當快捷鍵的修飾鍵（docs/dictation.md §2）：右邊的 ⌥、⌘，和 fn。單獨按不會打出字，左手常用的左邊那顆不會被佔用。
 /// rawValue 是鍵碼
 enum SoloModifier: UInt32, CaseIterable {
-    case rightOption = 61, rightCommand = 54
+    case rightOption = 61, rightCommand = 54, function = 63
 
-    var flag: NSEvent.ModifierFlags { self == .rightOption ? .option : .command }
-    /// 事件旗標裡「右邊那顆按著」的位元（IOKit 的 NX_DEVICERALTKEYMASK、NX_DEVICERCMDKEYMASK）
-    var deviceBit: UInt { self == .rightOption ? 0x40 : 0x10 }
+    var flag: NSEvent.ModifierFlags {
+        switch self {
+        case .rightOption: .option
+        case .rightCommand: .command
+        case .function: .function
+        }
+    }
+    /// 事件旗標裡「右邊那顆按著」的位元（IOKit 的 NX_DEVICERALTKEYMASK、NX_DEVICERCMDKEYMASK）；fn 只有一顆，沒有這種位元
+    var deviceBit: UInt {
+        switch self {
+        case .rightOption: 0x40
+        case .rightCommand: 0x10
+        case .function: 0
+        }
+    }
     /// 所有「哪一顆修飾鍵按著」的位元
     static let deviceBits: UInt = 0x207F
 
-    var display: String {
-        self == .rightOption ? MeetingLanguage.ui(zh: "右 ⌥", en: "Right ⌥") : MeetingLanguage.ui(zh: "右 ⌘", en: "Right ⌘")
+    /// 存進設定的鍵名
+    var label: String {
+        switch self {
+        case .rightOption: "⌥"
+        case .rightCommand: "⌘"
+        case .function: "fn"
+        }
     }
+
+    var display: String {
+        switch self {
+        case .rightOption: MeetingLanguage.ui(zh: "右 ⌥", en: "Right ⌥")
+        case .rightCommand: MeetingLanguage.ui(zh: "右 ⌘", en: "Right ⌘")
+        case .function: "fn"
+        }
+    }
+}
+
+/// macOS 自己也會用 fn（🌐）：「系統設定 → 鍵盤」的「按下 🌐 鍵來」可以是切換輸入來源、表情符號、聽寫。
+/// 隨口只看不攔，擋不住它，設定頁要提醒使用者改成「不執行任何動作」
+enum FnKeySystemAction {
+    static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!
+
+    /// 按 fn 時系統也會做事。沒存過值時用的是系統預設，也會做事；0 是「不執行任何動作」
+    static var isOn: Bool {
+        CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
+        return isOn(stored: CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int)
+    }
+    static func isOn(stored: Int?) -> Bool { stored != 0 }
 }
 
 /// 單獨一顆修飾鍵的按下、放開判斷（純邏輯，給測試）。
@@ -33,11 +71,11 @@ struct ModifierTrigger {
 
     mutating func flagsChanged(keyCode: UInt32, flags: NSEvent.ModifierFlags, at time: TimeInterval) -> Action? {
         let device = flags.rawValue & SoloModifier.deviceBits
-        let others = !flags.intersection([.control, .option, .shift, .command]).subtracting(key.flag).isEmpty
+        let others = !flags.intersection([.control, .option, .shift, .command, .function]).subtracting(key.flag).isEmpty
             || device & ~key.deviceBit != 0
         guard keyCode == key.rawValue else { return others ? interrupt(at: time) : nil }
         // 有些遠端桌面送來的事件不帶「哪一顆」的位元：同一顆的事件一次按下、一次放開輪流算
-        let down = flags.contains(key.flag) && (device == 0 ? !isDown : device & key.deviceBit != 0)
+        let down = flags.contains(key.flag) && (key.deviceBit == 0 || (device == 0 ? !isDown : device & key.deviceBit != 0))
         guard down != isDown else { return nil }
         if down {
             guard !others else { return nil }   // 已經按著別的修飾鍵（⌃⌥⌘R 這類）

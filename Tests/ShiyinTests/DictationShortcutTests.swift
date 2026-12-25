@@ -70,7 +70,7 @@ final class DictationShortcutTests: XCTestCase {
 
     func testRecordingModifiers() {
         var held = HeldModifiers()
-        // 右 ⌥、右 ⌘ 單獨可以；左 ⌥、fn 不行
+        // 右 ⌥、右 ⌘、fn 單獨可以；左 ⌥ 不行
         XCTAssertNil(held.change(to: "⌥", keyCode: 61))
         XCTAssertEqual(held.now, "⌥")
         XCTAssertEqual(held.change(to: "", keyCode: 61), .solo(.rightOption))
@@ -79,7 +79,12 @@ final class DictationShortcutTests: XCTestCase {
         XCTAssertNil(held.change(to: "⌥", keyCode: 58))
         XCTAssertEqual(held.change(to: "", keyCode: 58), .unusable("⌥"))
         XCTAssertNil(held.change(to: "fn", keyCode: 63))
-        XCTAssertEqual(held.change(to: "", keyCode: 63), .unusable("fn"))
+        XCTAssertEqual(held.change(to: "", keyCode: 63), .solo(.function))
+        // fn 跟右 ⌥ 一起按：不算單獨
+        XCTAssertNil(held.change(to: "fn", keyCode: 63))
+        XCTAssertNil(held.change(to: "fn⌥", keyCode: 61))
+        XCTAssertNil(held.change(to: "⌥", keyCode: 63))
+        XCTAssertEqual(held.change(to: "", keyCode: 61), .unusable("fn⌥"))
         // 兩個先後按下、先後放開：回報整組；左右 ⌥ 一起按也不算單獨
         XCTAssertNil(held.change(to: "⌃", keyCode: 59))
         XCTAssertNil(held.change(to: "⌃⌥", keyCode: 61))
@@ -134,6 +139,34 @@ final class DictationShortcutTests: XCTestCase {
         XCTAssertEqual(t.flagsChanged(keyCode: 61, flags: rightOption, at: 4), .down)
         XCTAssertEqual(t.otherInput(isEscape: true, at: 9), .chord)
         XCTAssertNil(t.flagsChanged(keyCode: 61, flags: [], at: 9.5))
+    }
+
+    /// fn 沒有「哪一顆」的位元；fn＋方向鍵、fn＋別的修飾鍵是一般組合鍵
+    func testFunctionKey() {
+        let fn = DictationShortcut(solo: .function)
+        XCTAssertEqual(fn.stored, "63:0:fn")
+        XCTAssertEqual(DictationShortcut(stored: "63:0:fn")?.solo, .function)
+        XCTAssertEqual(fn.display, "fn")
+
+        var t = ModifierTrigger(key: .function)
+        XCTAssertEqual(t.flagsChanged(keyCode: 63, flags: .function, at: 0), .down)
+        XCTAssertNil(t.flagsChanged(keyCode: 63, flags: .function, at: 0.1))   // 同一個狀態重複送不算放開
+        XCTAssertEqual(t.flagsChanged(keyCode: 63, flags: [], at: 2), .up)
+        XCTAssertEqual(t.flagsChanged(keyCode: 63, flags: .function, at: 3), .down)
+        XCTAssertEqual(t.otherInput(at: 3.2), .chord)
+        XCTAssertNil(t.flagsChanged(keyCode: 63, flags: [], at: 3.4))
+        XCTAssertEqual(t.flagsChanged(keyCode: 63, flags: .function, at: 4), .down)
+        XCTAssertEqual(t.flagsChanged(keyCode: 56, flags: [.function, .shift], at: 4.2), .chord)
+
+        // 翻譯用右 ⌥、平常用 fn：按著 fn 再按右 ⌥，兩邊都不開始
+        var option = ModifierTrigger(key: .rightOption)
+        XCTAssertNil(option.flagsChanged(keyCode: 61, flags: rightOption.union(.function), at: 5))
+    }
+
+    func testFnSystemAction() {
+        XCTAssertTrue(FnKeySystemAction.isOn(stored: nil))
+        XCTAssertTrue(FnKeySystemAction.isOn(stored: 1))
+        XCTAssertFalse(FnKeySystemAction.isOn(stored: 0))
     }
 
     /// 遠端桌面送來的事件可能不帶「哪一顆」的位元

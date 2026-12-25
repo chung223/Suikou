@@ -22,6 +22,8 @@ struct DictationShortcutRow: View {
     @State private var held = HeldModifiers()
     @State private var hint: String?
     @State private var failed = false
+    /// 快捷鍵是 fn 時，macOS 按 fn 也會做事（切換輸入法、表情符號…）
+    @State private var systemUsesFn = false
 
     private var isRecording: Bool { recording == key }
     private var shortcut: DictationShortcut? {
@@ -62,10 +64,13 @@ struct DictationShortcutRow: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
             if isRecording { recording = nil }
         }
+        // 去系統設定改完回來，提醒要自己消失
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in checkFn() }
+        .onChange(of: stored) { _, _ in checkFn() }
         Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if isRecording {
-            Text(hint ?? MeetingLanguage.ui(zh: "只按右邊的 ⌥ 或 ⌘，或按住 ⌃、⌥、⌘ 再加一個鍵，例如 ⌥D。按 Esc 取消。",
-                                            en: "Press the right ⌥ or ⌘ alone, or hold ⌃, ⌥ or ⌘ and press another key, for example ⌥D. Press Esc to cancel."))
+            Text(hint ?? MeetingLanguage.ui(zh: "只按 fn、右邊的 ⌥ 或 ⌘，或按住 ⌃、⌥、⌘ 再加一個鍵，例如 ⌥D。按 Esc 取消。",
+                                            en: "Press fn, the right ⌥ or the right ⌘ alone, or hold ⌃, ⌥ or ⌘ and press another key, for example ⌥D. Press Esc to cancel."))
                 .font(.caption).foregroundStyle(hint == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(SuikouPalette.ember))
                 .fixedSize(horizontal: false, vertical: true)
         } else if isDuplicate {
@@ -75,6 +80,15 @@ struct DictationShortcutRow: View {
             Text(MeetingLanguage.ui(zh: "只按 \(solo.display) 要先允許「輔助使用」才有作用，按這頁最下面的「允許」。",
                                     en: "Using \(solo.display) alone needs Accessibility access. Click Allow at the bottom of this page."))
                 .font(.caption).foregroundStyle(SuikouPalette.ember).fixedSize(horizontal: false, vertical: true)
+        } else if systemUsesFn {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(MeetingLanguage.ui(zh: "按 fn 時 macOS 可能也會切換輸入法或跳出表情符號。到「系統設定 → 鍵盤」，把「按下 🌐 鍵來」改成「不執行任何動作」。",
+                                        en: "macOS may also switch the input source or show emoji when you press fn. In System Settings → Keyboard, set “Press 🌐 key to” to “Do Nothing”."))
+                    .foregroundStyle(SuikouPalette.ember).fixedSize(horizontal: false, vertical: true)
+                Button(MeetingLanguage.ui(zh: "打開鍵盤設定", en: "Open Keyboard Settings")) { NSWorkspace.shared.open(FnKeySystemAction.settingsURL) }
+                    .buttonStyle(.link)
+            }
+            .font(.caption)
         }
         if failed {
             Text(MeetingLanguage.ui(zh: "這組快捷鍵沒辦法註冊，可能已經被其他 App 使用，換一組試試。",
@@ -129,7 +143,10 @@ struct DictationShortcutRow: View {
         refresh()
     }
 
+    private func checkFn() { systemUsesFn = shortcut?.solo == .function && FnKeySystemAction.isOn }
+
     private func refresh() {
+        checkFn()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             // 單獨的修飾鍵沒登記到只會是缺輔助使用權限，另外說明
             let current = key == .main ? DictationSettings.shortcut : DictationSettings.translateShortcut
